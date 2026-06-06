@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Loiter Maxx",
+    "slug": "loiter-maxx",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "loitermaxx",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.loitermaxx.app"
+    },
+    "platforms": ["ios"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-nearby-connections",
+        {
+          "bonjourServicesName": "loiter-maxx",
+          "localNetworkUsagePermissionText": "Loiter Maxx needs local network access to find nearby players",
+          "bluetoothUsagePermissionText": "Loiter Maxx uses Bluetooth to discover and connect to nearby players"
+        }
+      ],
+      [
+        "react-native-permissions",
+        {
+          "iosPermissions": ["Bluetooth", "LocalNetwork"]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

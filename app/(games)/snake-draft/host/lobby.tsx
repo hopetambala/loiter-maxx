@@ -1,0 +1,210 @@
+import { router } from 'expo-router'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect } from 'react'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { getTokens } from '@/modules/theme/tokens'
+import { MOTION_TOKENS, getSpringForComponent, getStaggerDelay } from '@/modules/utils/animations'
+import { useHostPeer } from '@/modules/peer/usePeer'
+import { useDraftStore, handlePeerAction, makeJoinAccepted, makeStateUpdate } from '@/games/snake-draft/store'
+import type { PeerAction } from '@/games/snake-draft/types'
+
+const t = getTokens('light')
+
+export default function HostLobbyScreen() {
+  const { draft, localPlayerId, startDraft } = useDraftStore()
+  const { connectedPeerIds, broadcast, sendTo, setOnMessage } = useHostPeer(
+    draft?.code ?? '',
+    draft?.players[0]?.name ?? 'Host'
+  )
+
+  useEffect(() => {
+    setOnMessage((msg, fromPeerId) => {
+      const action = msg as PeerAction
+      if (action.type === 'JOIN_REQUEST') {
+        const updatedState = handlePeerAction(action, fromPeerId)
+        if (!updatedState) return
+        const player = updatedState.players.find((p) => p.peerId === fromPeerId)
+        if (player) {
+          sendTo(fromPeerId, makeJoinAccepted(player.id, updatedState))
+          broadcast(makeStateUpdate(updatedState))
+        }
+      }
+    })
+  }, [setOnMessage, sendTo, broadcast])
+
+  const handleStartDraft = () => {
+    startDraft()
+    const updated = useDraftStore.getState().draft
+    if (updated) broadcast(makeStateUpdate(updated))
+    router.replace('/(games)/snake-draft/draft')
+  }
+
+  const canStart = (draft?.players.length ?? 0) >= 2
+
+  if (!draft) return null
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
+        <Text style={styles.heading}>Lobby</Text>
+
+        {/* Draft code */}
+        <View style={styles.codeCard}>
+          <Text style={styles.codeLabel}>Share this code</Text>
+          <Text style={styles.code}>{draft.code}</Text>
+          <Text style={styles.codeHint}>Others enter this code to join your draft</Text>
+        </View>
+
+        {/* Draft info */}
+        <Text style={styles.draftName}>{draft.name}</Text>
+        <Text style={styles.draftMeta}>
+          {draft.positions.length} positions · {draft.mode === 'pool' ? 'shared pool' : 'free text'}
+        </Text>
+
+        {/* Players */}
+        <Text style={styles.sectionLabel}>Players ({draft.players.length})</Text>
+        <AnimatePresence>
+          {draft.players.map((player, i) => (
+            <motion.div
+              key={player.id}
+              initial={{ opacity: MOTION_TOKENS.opacity.entrance, x: -16 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{
+                ...getSpringForComponent('LIST_ITEM'),
+                delay: i * getStaggerDelay(draft.players.length),
+              }}
+            >
+              <View style={styles.playerRow}>
+                <View style={styles.playerAvatar}>
+                  <Text style={styles.playerAvatarText}>{player.name.charAt(0).toUpperCase()}</Text>
+                </View>
+                <Text style={styles.playerName}>
+                  {player.name}
+                  {player.isHost ? ' (you)' : ''}
+                </Text>
+              </View>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {connectedPeerIds.length === 0 && draft.players.length === 1 && (
+          <Text style={styles.waiting}>Waiting for players to join…</Text>
+        )}
+
+        {/* Start button */}
+        <motion.div
+          whileTap={{ scale: canStart ? MOTION_TOKENS.scale.press : 1 }}
+          transition={getSpringForComponent('BUTTON')}
+          style={styles.startBtnWrapper}
+        >
+          <TouchableOpacity
+            style={[styles.startBtn, !canStart && styles.startBtnDisabled]}
+            onPress={handleStartDraft}
+            disabled={!canStart}
+          >
+            <Text style={styles.startBtnText}>Start Draft</Text>
+          </TouchableOpacity>
+        </motion.div>
+
+        {!canStart && (
+          <Text style={styles.startHint}>Need at least 2 players to start</Text>
+        )}
+      </View>
+    </SafeAreaView>
+  )
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: t.semantic.color.surface.base },
+  container: {
+    flex: 1,
+    paddingHorizontal: t.semantic.spacing.lg,
+    paddingTop: t.semantic.spacing.md,
+  },
+  heading: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.lg,
+  },
+  codeCard: {
+    backgroundColor: t.semantic.color.surface.raised,
+    borderRadius: t.semantic.borderRadius.lg,
+    padding: t.semantic.spacing.lg,
+    alignItems: 'center',
+    marginBottom: t.semantic.spacing.lg,
+  },
+  codeLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: t.semantic.color.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  code: {
+    fontSize: 48,
+    fontWeight: '800',
+    color: t.semantic.color.action.primary,
+    letterSpacing: 8,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  codeHint: { fontSize: 13, color: t.semantic.color.text.tertiary },
+  draftName: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xs,
+  },
+  draftMeta: {
+    fontSize: 13,
+    color: t.semantic.color.text.secondary,
+    marginBottom: t.semantic.spacing.lg,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: t.semantic.color.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  playerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.semantic.spacing.sm,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  playerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: t.semantic.borderRadius.full,
+    backgroundColor: t.semantic.color.action.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playerAvatarText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
+  playerName: { fontSize: 16, color: t.semantic.color.text.primary },
+  waiting: {
+    fontSize: 14,
+    color: t.semantic.color.text.tertiary,
+    textAlign: 'center',
+    marginTop: t.semantic.spacing.lg,
+  },
+  startBtnWrapper: { marginTop: 'auto', marginBottom: t.semantic.spacing.sm },
+  startBtn: {
+    backgroundColor: t.semantic.color.action.primary,
+    borderRadius: t.semantic.borderRadius.lg,
+    padding: t.semantic.spacing.md,
+    alignItems: 'center',
+  },
+  startBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
+  startBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
+  startHint: {
+    fontSize: 13,
+    color: t.semantic.color.text.tertiary,
+    textAlign: 'center',
+    marginBottom: t.semantic.spacing.md,
+  },
+})
