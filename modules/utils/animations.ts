@@ -10,10 +10,10 @@ export const MOTION_TOKENS = {
     xslow: 700,
   },
   spring: {
-    tight: { type: 'spring' as const, damping: 20, stiffness: 250, mass: 0.6 },
-    snappy: { type: 'spring' as const, damping: 14, stiffness: 180, mass: 0.8 },
-    smooth: { type: 'spring' as const, damping: 18, stiffness: 120, mass: 1.0 },
-    playful: { type: 'spring' as const, damping: 8, stiffness: 60, mass: 1.0 },
+    tight:   { damping: 20, stiffness: 250, mass: 0.6 },
+    snappy:  { damping: 14, stiffness: 180, mass: 0.8 },
+    smooth:  { damping: 18, stiffness: 120, mass: 1.0 },
+    playful: { damping: 8,  stiffness: 60,  mass: 1.0 },
   },
   scale: {
     press: 0.95,
@@ -45,9 +45,10 @@ const COMPONENT_SPRING_MAP: Record<string, SpringPreset> = {
   EMPTY_STATE: 'playful',
 }
 
+/** Returns spring config for use with reanimated's withSpring(value, cfg). */
 export const getSpringForComponent = (componentType: string) =>
   MOTION_TOKENS.spring[COMPONENT_SPRING_MAP[componentType.toUpperCase()] ?? 'snappy']
 
-/** Returns stagger delay in seconds (Framer Motion uses seconds). */
+/** Returns stagger delay in milliseconds for use with reanimated's .delay(ms). */
 export const getStaggerDelay = (itemCount = 1): number =>
-  Math.max(20, Math.min(50, 500 / itemCount)) / 1000
+  Math.max(20, Math.min(50, 500 / itemCount))

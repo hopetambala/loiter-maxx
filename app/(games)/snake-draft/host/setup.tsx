@@ -1,5 +1,4 @@
 import { router } from 'expo-router'
-import { motion } from 'framer-motion'
 import { useState } from 'react'
 import {
   KeyboardAvoidingView,
@@ -13,48 +12,73 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
-import { MOTION_TOKENS, getSpringForComponent } from '@/modules/utils/animations'
+import { MOTION_TOKENS } from '@/modules/utils/animations'
 import { useDraftStore } from '@/games/snake-draft/store'
-import type { DraftMode } from '@/games/snake-draft/types'
+import type { DraftMode, GameMode } from '@/games/snake-draft/types'
+import AnimatedPressable from '@/components/AnimatedPressable'
 
 const t = getTokens('light')
 
 export default function HostSetupScreen() {
   const [draftName, setDraftName] = useState('')
   const [hostName, setHostName] = useState('')
-  const [mode, setMode] = useState<DraftMode>('free-text')
+  const [draftMode, setDraftMode] = useState<DraftMode>('free-text')
+  const [gameMode, setGameMode] = useState<GameMode>('online')
   const [positions, setPositions] = useState<string[]>([''])
   const [poolItem, setPoolItem] = useState('')
   const [poolItems, setPoolItems] = useState<string[]>([])
+  const [playerNames, setPlayerNames] = useState<string[]>([''])
 
   const { createDraft, addPosition, addPoolItem } = useDraftStore()
 
-  const canContinue = draftName.trim().length > 0 && hostName.trim().length > 0 &&
-    positions.filter((p) => p.trim().length > 0).length > 0
+  const filledPositions = positions.filter((p) => p.trim().length > 0)
+  const filledPlayers = playerNames.filter((n) => n.trim().length > 0)
+
+  const canContinue =
+    draftName.trim().length > 0 &&
+    hostName.trim().length > 0 &&
+    filledPositions.length > 0 &&
+    (gameMode === 'online' || filledPlayers.length >= 1)
 
   const handleContinue = () => {
-    createDraft(draftName.trim(), hostName.trim(), mode)
-    positions.filter((p) => p.trim()).forEach((name) => addPosition(name))
+    const passAndPlayNames =
+      gameMode === 'pass-and-play' ? filledPlayers : undefined
+    createDraft(draftName.trim(), hostName.trim(), draftMode, gameMode, passAndPlayNames)
+    filledPositions.forEach((name) => addPosition(name))
     poolItems.forEach((item) => addPoolItem(item))
-    router.push('/(games)/snake-draft/host/lobby')
+    if (gameMode === 'pass-and-play') {
+      router.push('/(games)/snake-draft/host/lobby')
+    } else {
+      router.push('/(games)/snake-draft/host/lobby')
+    }
   }
 
   const addToPool = (item: string) => {
     const trimmed = item.trim()
-    if (trimmed) {
+    if (trimmed && !poolItems.includes(trimmed)) {
       setPoolItems((prev) => [...prev, trimmed])
-      setPoolItem('')
     }
+    setPoolItem('')
   }
 
-  const updatePosition = (index: number, value: string) => {
+  const removeFromPool = (item: string) =>
+    setPoolItems((prev) => prev.filter((i) => i !== item))
+
+  const updatePosition = (index: number, value: string) =>
     setPositions((prev) => prev.map((p, i) => (i === index ? value : p)))
-  }
 
   const addPositionField = () => setPositions((prev) => [...prev, ''])
 
   const removePosition = (index: number) =>
     setPositions((prev) => prev.filter((_, i) => i !== index))
+
+  const updatePlayerName = (index: number, value: string) =>
+    setPlayerNames((prev) => prev.map((n, i) => (i === index ? value : n)))
+
+  const addPlayerField = () => setPlayerNames((prev) => [...prev, ''])
+
+  const removePlayerField = (index: number) =>
+    setPlayerNames((prev) => prev.filter((_, i) => i !== index))
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -68,6 +92,27 @@ export default function HostSetupScreen() {
           </TouchableOpacity>
 
           <Text style={styles.heading}>Create Draft</Text>
+
+          {/* Game mode toggle */}
+          <Text style={styles.label}>Play mode</Text>
+          <View style={styles.modeRow}>
+            {(['online', 'pass-and-play'] as GameMode[]).map((m) => (
+              <TouchableOpacity
+                key={m}
+                style={[styles.modeBtn, gameMode === m && styles.modeBtnActive]}
+                onPress={() => setGameMode(m)}
+              >
+                <Text style={[styles.modeBtnText, gameMode === m && styles.modeBtnTextActive]}>
+                  {m === 'online' ? 'Online (nearby)' : 'Pass & Play'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={styles.hint}>
+            {gameMode === 'online'
+              ? 'Others join via Bluetooth/WiFi using a 4-digit code.'
+              : 'One device, multiple players. Pass the phone on each turn.'}
+          </Text>
 
           {/* Draft name */}
           <Text style={styles.label}>Draft name</Text>
@@ -89,24 +134,51 @@ export default function HostSetupScreen() {
             placeholderTextColor={t.semantic.color.text.tertiary}
           />
 
-          {/* Draft mode */}
+          {/* Pass-and-play player names */}
+          {gameMode === 'pass-and-play' && (
+            <View style={styles.section}>
+              <Text style={styles.label}>Other players</Text>
+              <Text style={styles.hint}>Enter everyone who will be drafting (excluding yourself).</Text>
+              {playerNames.map((name, i) => (
+                <View key={i} style={styles.inlineRow}>
+                  <TextInput
+                    style={[styles.input, { flex: 1 }]}
+                    value={name}
+                    onChangeText={(v) => updatePlayerName(i, v)}
+                    placeholder={`Player ${i + 2}`}
+                    placeholderTextColor={t.semantic.color.text.tertiary}
+                  />
+                  {playerNames.length > 1 && (
+                    <TouchableOpacity style={styles.removeBtn} onPress={() => removePlayerField(i)}>
+                      <Text style={styles.removeBtnText}>✕</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+              <TouchableOpacity style={styles.addPositionBtn} onPress={addPlayerField}>
+                <Text style={styles.addPositionText}>+ Add player</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Pick mode */}
           <Text style={styles.label}>Pick mode</Text>
           <View style={styles.modeRow}>
             {(['free-text', 'pool'] as DraftMode[]).map((m) => (
               <TouchableOpacity
                 key={m}
-                style={[styles.modeBtn, mode === m && styles.modeBtnActive]}
-                onPress={() => setMode(m)}
+                style={[styles.modeBtn, draftMode === m && styles.modeBtnActive]}
+                onPress={() => setDraftMode(m)}
               >
-                <Text style={[styles.modeBtnText, mode === m && styles.modeBtnTextActive]}>
+                <Text style={[styles.modeBtnText, draftMode === m && styles.modeBtnTextActive]}>
                   {m === 'free-text' ? 'Free text' : 'Shared pool'}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* Pool items (if pool mode) */}
-          {mode === 'pool' && (
+          {/* Pool items */}
+          {draftMode === 'pool' && (
             <View style={styles.section}>
               <Text style={styles.label}>Pool items</Text>
               <View style={styles.inlineRow}>
@@ -118,16 +190,16 @@ export default function HostSetupScreen() {
                   placeholderTextColor={t.semantic.color.text.tertiary}
                   onSubmitEditing={() => addToPool(poolItem)}
                 />
-                <TouchableOpacity
-                  style={styles.addBtn}
-                  onPress={() => addToPool(poolItem)}
-                >
+                <TouchableOpacity style={styles.addBtn} onPress={() => addToPool(poolItem)}>
                   <Text style={styles.addBtnText}>Add</Text>
                 </TouchableOpacity>
               </View>
               {poolItems.map((item) => (
                 <View key={item} style={styles.chipRow}>
                   <Text style={styles.chip}>{item}</Text>
+                  <TouchableOpacity onPress={() => removeFromPool(item)} hitSlop={8}>
+                    <Text style={styles.chipRemove}>✕</Text>
+                  </TouchableOpacity>
                 </View>
               ))}
             </View>
@@ -159,19 +231,15 @@ export default function HostSetupScreen() {
             <Text style={styles.addPositionText}>+ Add position</Text>
           </TouchableOpacity>
 
-          {/* Continue */}
-          <motion.div
-            whileTap={{ scale: MOTION_TOKENS.scale.press }}
-            transition={getSpringForComponent('BUTTON')}
+          <AnimatedPressable
+            style={[styles.continueBtn, !canContinue && styles.continueBtnDisabled]}
+            onPress={handleContinue}
+            disabled={!canContinue}
           >
-            <TouchableOpacity
-              style={[styles.continueBtn, !canContinue && styles.continueBtnDisabled]}
-              onPress={handleContinue}
-              disabled={!canContinue}
-            >
-              <Text style={styles.continueBtnText}>Continue to Lobby</Text>
-            </TouchableOpacity>
-          </motion.div>
+            <Text style={styles.continueBtnText}>
+              {gameMode === 'pass-and-play' ? 'Start Draft' : 'Continue to Lobby'}
+            </Text>
+          </AnimatedPressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -231,24 +299,24 @@ const styles = StyleSheet.create({
     paddingVertical: t.semantic.spacing.sm,
   },
   addBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '600' },
-  chipRow: { marginBottom: t.semantic.spacing.xs },
-  chip: {
+  chipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: t.semantic.color.surface.raised,
     borderRadius: t.semantic.borderRadius.full,
     paddingHorizontal: t.semantic.spacing.sm,
     paddingVertical: t.semantic.spacing.xs,
-    color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xs,
     alignSelf: 'flex-start',
-    fontSize: 14,
+    gap: t.semantic.spacing.sm,
+    minWidth: 100,
   },
-  removeBtn: {
-    padding: t.semantic.spacing.sm,
-  },
+  chip: { color: t.semantic.color.text.primary, fontSize: 14 },
+  chipRemove: { color: t.semantic.color.feedback.danger, fontSize: 14, fontWeight: '600' },
+  removeBtn: { padding: t.semantic.spacing.sm },
   removeBtnText: { color: t.semantic.color.feedback.danger, fontSize: 16 },
-  addPositionBtn: {
-    marginTop: t.semantic.spacing.xs,
-    marginBottom: t.semantic.spacing.xl,
-  },
+  addPositionBtn: { marginTop: t.semantic.spacing.xs, marginBottom: t.semantic.spacing.xl },
   addPositionText: { color: t.semantic.color.action.primary, fontSize: 15, fontWeight: '500' },
   continueBtn: {
     backgroundColor: t.semantic.color.action.primary,

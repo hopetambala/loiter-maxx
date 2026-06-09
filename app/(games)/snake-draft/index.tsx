@@ -1,10 +1,10 @@
 import { router } from 'expo-router'
-import { motion } from 'framer-motion'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { MOTION_TOKENS, getSpringForComponent } from '@/modules/utils/animations'
+import { MOTION_TOKENS } from '@/modules/utils/animations'
 import { getTokens } from '@/modules/theme/tokens'
 import { useDraftStore } from '@/games/snake-draft/store'
+import AnimatedPressable from '@/components/AnimatedPressable'
 
 const t = getTokens('light')
 
@@ -35,23 +35,13 @@ export default function SnakeDraftLandingScreen() {
         </Text>
 
         <View style={styles.actions}>
-          <motion.div
-            whileTap={{ scale: MOTION_TOKENS.scale.press }}
-            transition={getSpringForComponent('BUTTON')}
-          >
-            <TouchableOpacity style={[styles.btn, styles.btnPrimary]} onPress={handleCreate}>
-              <Text style={styles.btnPrimaryText}>Create Draft</Text>
-            </TouchableOpacity>
-          </motion.div>
+          <AnimatedPressable style={styles.btnPrimary} onPress={handleCreate}>
+            <Text style={styles.btnPrimaryText}>Create Draft</Text>
+          </AnimatedPressable>
 
-          <motion.div
-            whileTap={{ scale: MOTION_TOKENS.scale.press }}
-            transition={getSpringForComponent('BUTTON')}
-          >
-            <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={handleJoin}>
-              <Text style={styles.btnSecondaryText}>Join Draft</Text>
-            </TouchableOpacity>
-          </motion.div>
+          <AnimatedPressable style={styles.btnSecondary} onPress={handleJoin}>
+            <Text style={styles.btnSecondaryText}>Join Draft</Text>
+          </AnimatedPressable>
         </View>
       </View>
     </SafeAreaView>
@@ -80,13 +70,18 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xxl,
   },
   actions: { gap: t.semantic.spacing.md },
-  btn: {
+  btnPrimary: {
+    backgroundColor: t.semantic.color.action.primary,
     borderRadius: t.semantic.borderRadius.lg,
     padding: t.semantic.spacing.md,
     alignItems: 'center',
   },
-  btnPrimary: { backgroundColor: t.semantic.color.action.primary },
   btnPrimaryText: { color: t.semantic.color.text.onPrimary, fontWeight: '600', fontSize: 16 },
-  btnSecondary: { backgroundColor: t.semantic.color.surface.raised },
+  btnSecondary: {
+    backgroundColor: t.semantic.color.surface.raised,
+    borderRadius: t.semantic.borderRadius.lg,
+    padding: t.semantic.spacing.md,
+    alignItems: 'center',
+  },
   btnSecondaryText: { color: t.semantic.color.text.primary, fontWeight: '600', fontSize: 16 },
 })

@@ -1,11 +1,23 @@
 import { router } from 'expo-router'
-import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  withRepeat,
+  withSequence,
+  FadeIn,
+  FadeOut,
+  FadeInDown,
+} from 'react-native-reanimated'
+import { useEffect, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -22,9 +34,32 @@ import {
   makeStateUpdate,
 } from '@/games/snake-draft/store'
 import { currentPicker } from '@/games/snake-draft/logic'
+import { saveDraftToHistory } from '@/modules/storage/draftHistory'
 import type { HostBroadcast, PeerAction, Position } from '@/games/snake-draft/types'
+import AnimatedPressable from '@/components/AnimatedPressable'
 
 const t = getTokens('light')
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+
+function Toast({ message }: { message: string }) {
+  const opacity = useSharedValue(0)
+  const opStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
+
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: MOTION_TOKENS.duration.quick })
+    const timer = setTimeout(() => {
+      opacity.value = withTiming(0, { duration: MOTION_TOKENS.duration.quick })
+    }, 1800)
+    return () => clearTimeout(timer)
+  }, [])
+
+  return (
+    <Animated.View style={[styles.toast, opStyle]}>
+      <Text style={styles.toastText}>{message}</Text>
+    </Animated.View>
+  )
+}
 
 // ─── Pick Modal ───────────────────────────────────────────────────────────────
 
@@ -32,31 +67,50 @@ interface PickModalProps {
   position: Position
   existingValue?: string
   pool: string[]
+  availablePool: string[]
   mode: 'free-text' | 'pool'
   onPick: (value: string) => void
   onMove: () => void
   onRemove: () => void
   onClose: () => void
   isFilled: boolean
+  isMyTurn: boolean
+  onNotMyTurn: () => void
 }
 
-function PickModal({ position, existingValue, pool, mode, onPick, onMove, onRemove, onClose, isFilled }: PickModalProps) {
+function PickModal({
+  position, existingValue, availablePool, mode,
+  onPick, onMove, onRemove, onClose, isFilled, isMyTurn, onNotMyTurn,
+}: PickModalProps) {
   const [text, setText] = useState('')
+  const slideY = useSharedValue(300)
+  const slideStyle = useAnimatedStyle(() => ({ transform: [{ translateY: slideY.value }] }))
+
+  useEffect(() => {
+    slideY.value = withSpring(0, MOTION_TOKENS.spring.smooth)
+  }, [])
+
+  const handlePick = (value: string) => {
+    if (!isMyTurn) { onNotMyTurn(); return }
+    onPick(value)
+  }
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.modalOverlay}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={getSpringForComponent('MODAL')}
-          style={styles.modalSheet}
-        >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Animated.View style={[styles.modalSheet, slideStyle]}>
           <View style={styles.modalHandle} />
           <Text style={styles.modalTitle}>{position.name}</Text>
+
+          {!isMyTurn && !isFilled && (
+            <View style={styles.notYourTurnBanner}>
+              <Text style={styles.notYourTurnText}>It's not your turn to pick here.</Text>
+            </View>
+          )}
 
           {isFilled ? (
             <>
@@ -64,18 +118,29 @@ function PickModal({ position, existingValue, pool, mode, onPick, onMove, onRemo
               <TouchableOpacity style={styles.modalAction} onPress={onMove}>
                 <Text style={styles.modalActionText}>Move to another position</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.modalAction, styles.modalActionDanger]} onPress={onRemove}>
+              <TouchableOpacity
+                style={[styles.modalAction, styles.modalActionDanger]}
+                onPress={onRemove}
+              >
                 <Text style={styles.modalActionDangerText}>Remove pick</Text>
               </TouchableOpacity>
             </>
           ) : mode === 'pool' ? (
-            <ScrollView style={{ maxHeight: 300 }}>
-              {pool.map((item) => (
-                <TouchableOpacity key={item} style={styles.poolItem} onPress={() => onPick(item)}>
-                  <Text style={styles.poolItemText}>{item}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            availablePool.length === 0 ? (
+              <Text style={styles.emptyPool}>All pool items have been picked.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 300 }}>
+                {availablePool.map((item) => (
+                  <TouchableOpacity
+                    key={item}
+                    style={styles.poolItem}
+                    onPress={() => handlePick(item)}
+                  >
+                    <Text style={styles.poolItemText}>{item}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )
           ) : (
             <View style={styles.freeTextRow}>
               <TextInput
@@ -86,27 +151,83 @@ function PickModal({ position, existingValue, pool, mode, onPick, onMove, onRemo
                 placeholderTextColor={t.semantic.color.text.tertiary}
                 autoFocus
               />
-              <motion.div
-                whileTap={{ scale: MOTION_TOKENS.scale.press }}
-                transition={getSpringForComponent('BUTTON')}
+              <AnimatedPressable
+                style={[styles.pickBtn, (!text.trim() || !isMyTurn) && styles.pickBtnDisabled]}
+                onPress={() => text.trim() && handlePick(text.trim())}
+                disabled={!text.trim()}
               >
-                <TouchableOpacity
-                  style={styles.pickBtn}
-                  onPress={() => text.trim() && onPick(text.trim())}
-                  disabled={!text.trim()}
-                >
-                  <Text style={styles.pickBtnText}>Pick</Text>
-                </TouchableOpacity>
-              </motion.div>
+                <Text style={styles.pickBtnText}>Pick</Text>
+              </AnimatedPressable>
             </View>
           )}
 
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
             <Text style={styles.closeBtnText}>Cancel</Text>
           </TouchableOpacity>
-        </motion.div>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
+  )
+}
+
+// ─── Turn Badge ───────────────────────────────────────────────────────────────
+
+function TurnBadge({ isMyTurn, pickerName }: { isMyTurn: boolean; pickerName?: string }) {
+  const pulseScale = useSharedValue(1)
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulseScale.value }] }))
+
+  useEffect(() => {
+    if (isMyTurn) {
+      pulseScale.value = withRepeat(
+        withSequence(
+          withSpring(1.06, MOTION_TOKENS.spring.tight),
+          withSpring(1, MOTION_TOKENS.spring.tight)
+        ),
+        -1,
+        false
+      )
+    } else {
+      pulseScale.value = 1
+    }
+  }, [isMyTurn])
+
+  return (
+    <View style={styles.turnBadge}>
+      {isMyTurn ? (
+        <Animated.View style={pulseStyle}>
+          <Text style={styles.myTurnText}>Your turn!</Text>
+        </Animated.View>
+      ) : (
+        <Text style={styles.otherTurnText}>{pickerName}'s turn</Text>
+      )}
+    </View>
+  )
+}
+
+// ─── Pass-and-Play Handoff Screen ─────────────────────────────────────────────
+
+function HandoffScreen({ pickerName, onReady }: { pickerName: string; onReady: () => void }) {
+  const scale = useSharedValue(0.9)
+  const opacity = useSharedValue(0)
+  const scaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
+  const opacityStyle = useAnimatedStyle(() => ({ opacity: opacity.value }))
+
+  useEffect(() => {
+    scale.value = withSpring(1, MOTION_TOKENS.spring.smooth)
+    opacity.value = withTiming(1, { duration: MOTION_TOKENS.duration.base })
+  }, [])
+
+  return (
+    <Animated.View style={[styles.handoffOverlay, opacityStyle]}>
+      <Animated.View style={[styles.handoffCard, scaleStyle]}>
+        <Text style={styles.handoffLabel}>Pass the phone to</Text>
+        <Text style={styles.handoffName}>{pickerName}</Text>
+        <Text style={styles.handoffHint}>When they're ready, tap below.</Text>
+        <AnimatedPressable style={styles.handoffBtn} onPress={onReady} springType="snappy">
+          <Text style={styles.handoffBtnText}>I'm Ready →</Text>
+        </AnimatedPressable>
+      </Animated.View>
+    </Animated.View>
   )
 }
 
@@ -116,9 +237,13 @@ export default function DraftBoardScreen() {
   const { draft, localPlayerId, isHost, makePick, movePick, removePick } = useDraftStore()
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(null)
   const [movingFromId, setMovingFromId] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [showHandoff, setShowHandoff] = useState(false)
+  const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prevPickIndex = useRef<number>(draft?.currentPickIndex ?? 0)
 
-  // Draft board: connections are already established from the lobby screens.
-  // advertise/discover are disabled here — we only need to send/receive messages.
+  const isPassAndPlay = draft?.gameMode === 'pass-and-play'
+
   const hostPeer = useHostPeer(draft?.code ?? '', draft?.players[0]?.name ?? '', {
     advertise: false,
   })
@@ -127,8 +252,9 @@ export default function DraftBoardScreen() {
     { discover: false }
   )
 
-  // Sync: host listens for actions, peers listen for state updates
+  // Wire up online peer messaging.
   useEffect(() => {
+    if (isPassAndPlay) return
     if (isHost) {
       hostPeer.setOnMessage((msg, fromPeerId) => {
         const action = msg as PeerAction
@@ -143,15 +269,45 @@ export default function DraftBoardScreen() {
         }
       })
     }
-  }, [isHost])
+  }, [isHost, isPassAndPlay])
+
+  // Save to history and navigate to results when draft completes.
+  useEffect(() => {
+    if (draft?.status === 'complete') {
+      saveDraftToHistory(draft).catch(() => {})
+      router.replace('/(games)/snake-draft/results')
+    }
+  }, [draft?.status])
+
+  // Show handoff screen in pass-and-play when the pick index advances.
+  useEffect(() => {
+    if (!isPassAndPlay || !draft) return
+    if (draft.currentPickIndex !== prevPickIndex.current && draft.status === 'drafting') {
+      prevPickIndex.current = draft.currentPickIndex
+      setShowHandoff(true)
+    }
+  }, [draft?.currentPickIndex, isPassAndPlay])
+
+  const showToast = (msg: string) => {
+    if (toastTimeout.current) clearTimeout(toastTimeout.current)
+    setToast(msg)
+    toastTimeout.current = setTimeout(() => setToast(null), 2200)
+  }
 
   if (!draft) return null
 
   const currentPickerId = currentPicker(draft)
-  const isMyTurn = currentPickerId === localPlayerId
+  const isMyTurn = isPassAndPlay
+    ? currentPickerId === localPlayerId
+    : currentPickerId === localPlayerId
+
   const currentPickerName = draft.players.find((p) => p.id === currentPickerId)?.name
 
+  const pickedValues = new Set(draft.picks.map((p) => p.value))
+  const availablePool = draft.pool.filter((item) => !pickedValues.has(item))
+
   const sendAction = (action: PeerAction) => {
+    if (isPassAndPlay) return
     if (isHost) {
       const updated = handlePeerAction(action, 'local')
       if (updated) hostPeer.broadcast(makeStateUpdate(updated))
@@ -162,7 +318,6 @@ export default function DraftBoardScreen() {
 
   const handlePositionTap = (position: Position) => {
     if (movingFromId) {
-      // Second tap: complete the move
       if (movingFromId !== position.id) {
         const filled = draft.picks.find((p) => p.positionId === position.id)
         if (!filled) {
@@ -178,6 +333,11 @@ export default function DraftBoardScreen() {
 
   const handlePick = (value: string) => {
     if (!selectedPosition) return
+    if (!isMyTurn) {
+      showToast(`It's ${currentPickerName}'s turn.`)
+      setSelectedPosition(null)
+      return
+    }
     sendAction({ type: 'MAKE_PICK', positionId: selectedPosition.id, value })
     makePick(selectedPosition.id, value)
     setSelectedPosition(null)
@@ -204,26 +364,8 @@ export default function DraftBoardScreen() {
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.draftName}>{draft.name}</Text>
-          {draft.status === 'complete' ? (
-            <motion.div
-              animate={{ scale: [1, MOTION_TOKENS.scale.celebrate, 1] }}
-              transition={getSpringForComponent('SUCCESS')}
-            >
-              <Text style={styles.completeLabel}>Draft complete!</Text>
-            </motion.div>
-          ) : (
-            <View style={styles.turnBadge}>
-              {isMyTurn ? (
-                <motion.div
-                  animate={{ scale: [1, 1.05, 1] }}
-                  transition={{ ...getSpringForComponent('BADGE'), repeat: Infinity, repeatDelay: 1 }}
-                >
-                  <Text style={styles.myTurnText}>Your turn!</Text>
-                </motion.div>
-              ) : (
-                <Text style={styles.otherTurnText}>{currentPickerName}'s turn</Text>
-              )}
-            </View>
+          {draft.status !== 'complete' && (
+            <TurnBadge isMyTurn={isMyTurn} pickerName={currentPickerName} />
           )}
         </View>
 
@@ -242,13 +384,9 @@ export default function DraftBoardScreen() {
                   isCurrent && styles.snakeDotCurrent,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.snakeDotText,
-                    isCurrent && styles.snakeDotTextCurrent,
-                  ]}
-                >
+                <Text style={[styles.snakeDotText, isCurrent && styles.snakeDotTextCurrent]}>
                   {player?.name.charAt(0)}
+                  {player && !player.connected && !isPassAndPlay ? '⚡' : ''}
                 </Text>
               </View>
             )
@@ -257,50 +395,48 @@ export default function DraftBoardScreen() {
 
         {/* Position cards */}
         <ScrollView style={styles.board} contentContainerStyle={styles.boardContent}>
-          <AnimatePresence>
-            {sortedPositions.map((position, i) => {
-              const pick = draft.picks.find((p) => p.positionId === position.id)
-              const picker = pick ? draft.players.find((pl) => pl.id === pick.pickedBy) : null
-              const isMovingFrom = movingFromId === position.id
-              const isMovingTarget = !!movingFromId && !pick
+          {sortedPositions.map((position, i) => {
+            const pick = draft.picks.find((p) => p.positionId === position.id)
+            const picker = pick ? draft.players.find((pl) => pl.id === pick.pickedBy) : null
+            const isMovingFrom = movingFromId === position.id
+            const isMovingTarget = !!movingFromId && !pick
+            const { damping, stiffness, mass } = getSpringForComponent('CARD')
 
-              return (
-                <motion.div
-                  key={position.id}
-                  initial={{ opacity: MOTION_TOKENS.opacity.entrance, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    ...getSpringForComponent('CARD'),
-                    delay: i * getStaggerDelay(sortedPositions.length),
-                  }}
-                  whileTap={{ scale: MOTION_TOKENS.scale.press }}
+            return (
+              <Animated.View
+                key={position.id}
+                entering={FadeInDown
+                  .delay(i * getStaggerDelay(sortedPositions.length))
+                  .springify()
+                  .damping(damping)
+                  .stiffness(stiffness)
+                  .mass(mass)}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.positionCard,
+                    pick && styles.positionCardFilled,
+                    isMovingFrom && styles.positionCardMoving,
+                    isMovingTarget && styles.positionCardTarget,
+                  ]}
+                  onPress={() => handlePositionTap(position)}
+                  activeOpacity={MOTION_TOKENS.opacity.interactive}
                 >
-                  <TouchableOpacity
-                    style={[
-                      styles.positionCard,
-                      pick && styles.positionCardFilled,
-                      isMovingFrom && styles.positionCardMoving,
-                      isMovingTarget && styles.positionCardTarget,
-                    ]}
-                    onPress={() => handlePositionTap(position)}
-                    activeOpacity={1}
-                  >
-                    <Text style={styles.positionName}>{position.name}</Text>
-                    {pick ? (
-                      <View>
-                        <Text style={styles.pickValue}>{pick.value}</Text>
-                        <Text style={styles.pickerName}>by {picker?.name}</Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.emptySlot}>
-                        {isMovingTarget ? 'Move here →' : 'Empty — tap to draft'}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </motion.div>
-              )
-            })}
-          </AnimatePresence>
+                  <Text style={styles.positionName}>{position.name}</Text>
+                  {pick ? (
+                    <View>
+                      <Text style={styles.pickValue}>{pick.value}</Text>
+                      <Text style={styles.pickerName}>by {picker?.name}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.emptySlot}>
+                      {isMovingTarget ? 'Move here →' : 'Empty — tap to draft'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </Animated.View>
+            )
+          })}
         </ScrollView>
 
         {movingFromId && (
@@ -312,17 +448,35 @@ export default function DraftBoardScreen() {
         )}
       </View>
 
+      {/* Toast */}
+      {toast && <Toast key={toast + Date.now()} message={toast} />}
+
+      {/* Pick modal */}
       {selectedPosition && (
         <PickModal
           position={selectedPosition}
           existingValue={draft.picks.find((p) => p.positionId === selectedPosition.id)?.value}
           pool={draft.pool}
+          availablePool={availablePool}
           mode={draft.mode}
           isFilled={!!draft.picks.find((p) => p.positionId === selectedPosition.id)}
+          isMyTurn={isMyTurn}
+          onNotMyTurn={() => {
+            setSelectedPosition(null)
+            showToast(`It's ${currentPickerName}'s turn.`)
+          }}
           onPick={handlePick}
           onMove={handleMoveStart}
           onRemove={handleRemove}
           onClose={() => setSelectedPosition(null)}
+        />
+      )}
+
+      {/* Pass-and-play handoff */}
+      {showHandoff && isPassAndPlay && currentPickerName && (
+        <HandoffScreen
+          pickerName={currentPickerName}
+          onReady={() => setShowHandoff(false)}
         />
       )}
     </SafeAreaView>
@@ -353,11 +507,6 @@ const styles = StyleSheet.create({
   },
   myTurnText: { color: t.semantic.color.action.primary, fontWeight: '700', fontSize: 13 },
   otherTurnText: { color: t.semantic.color.text.secondary, fontSize: 13 },
-  completeLabel: {
-    color: t.semantic.color.feedback.success,
-    fontWeight: '700',
-    fontSize: 16,
-  },
   snakeStrip: {
     paddingLeft: t.semantic.spacing.lg,
     marginBottom: t.semantic.spacing.md,
@@ -409,7 +558,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: t.semantic.spacing.lg,
   },
   moveHintText: { color: t.semantic.color.text.secondary, fontSize: 13, textAlign: 'center' },
-  // Modal styles
+  // Toast
+  toast: {
+    position: 'absolute',
+    top: t.semantic.spacing.xl,
+    alignSelf: 'center',
+    backgroundColor: t.semantic.color.surface.overlay,
+    borderRadius: t.semantic.borderRadius.full,
+    paddingHorizontal: t.semantic.spacing.lg,
+    paddingVertical: t.semantic.spacing.sm,
+  },
+  toastText: { color: t.semantic.color.text.primary, fontSize: 14, fontWeight: '500' },
+  // Modal
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -436,6 +596,13 @@ const styles = StyleSheet.create({
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.md,
   },
+  notYourTurnBanner: {
+    backgroundColor: t.semantic.color.surface.sunken,
+    borderRadius: t.semantic.borderRadius.md,
+    padding: t.semantic.spacing.sm,
+    marginBottom: t.semantic.spacing.md,
+  },
+  notYourTurnText: { color: t.semantic.color.text.secondary, fontSize: 13, textAlign: 'center' },
   modalCurrentPick: {
     fontSize: 24,
     fontWeight: '600',
@@ -471,6 +638,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minWidth: 70,
   },
+  pickBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
   pickBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 15 },
   poolItem: {
     backgroundColor: t.semantic.color.surface.raised,
@@ -479,10 +647,58 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   poolItemText: { color: t.semantic.color.text.primary, fontSize: 16 },
+  emptyPool: {
+    fontSize: 14,
+    color: t.semantic.color.text.tertiary,
+    textAlign: 'center',
+    marginVertical: t.semantic.spacing.lg,
+  },
   closeBtn: {
     marginTop: t.semantic.spacing.md,
     alignItems: 'center',
     padding: t.semantic.spacing.sm,
   },
   closeBtnText: { color: t.semantic.color.text.secondary, fontSize: 15 },
+  // Handoff overlay
+  handoffOverlay: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: t.semantic.color.surface.base,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: t.semantic.spacing.xl,
+  },
+  handoffCard: {
+    alignItems: 'center',
+    gap: t.semantic.spacing.md,
+  },
+  handoffLabel: {
+    fontSize: 16,
+    color: t.semantic.color.text.secondary,
+    fontWeight: '500',
+  },
+  handoffName: {
+    fontSize: 40,
+    fontWeight: '800',
+    color: t.semantic.color.text.primary,
+    textAlign: 'center',
+  },
+  handoffHint: {
+    fontSize: 14,
+    color: t.semantic.color.text.tertiary,
+    textAlign: 'center',
+    marginBottom: t.semantic.spacing.lg,
+  },
+  handoffBtn: {
+    backgroundColor: t.semantic.color.action.primary,
+    borderRadius: t.semantic.borderRadius.lg,
+    paddingVertical: t.semantic.spacing.md,
+    paddingHorizontal: t.semantic.spacing.xxl,
+    alignItems: 'center',
+  },
+  handoffBtnText: {
+    color: t.semantic.color.text.onPrimary,
+    fontWeight: '700',
+    fontSize: 18,
+  },
 })

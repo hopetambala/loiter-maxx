@@ -1,5 +1,6 @@
 export type DraftMode = 'free-text' | 'pool'
 export type DraftStatus = 'lobby' | 'drafting' | 'complete'
+export type GameMode = 'online' | 'pass-and-play'
 
 export interface Position {
   id: string
@@ -12,6 +13,7 @@ export interface Player {
   name: string
   isHost: boolean
   peerId: string
+  connected: boolean
 }
 
 export interface Pick {
@@ -19,6 +21,7 @@ export interface Pick {
   positionId: string
   value: string
   pickedBy: string
+  pickOrder: number
 }
 
 export interface DraftState {
@@ -26,6 +29,7 @@ export interface DraftState {
   code: string
   name: string
   mode: DraftMode
+  gameMode: GameMode
   pool: string[]
   positions: Position[]
   players: Player[]

@@ -37,6 +37,7 @@ export function applyMakePick(
     positionId,
     value,
     pickedBy: pickedByPlayerId,
+    pickOrder: state.picks.length,
   }
 
   const nextIndex = state.currentPickIndex + 1

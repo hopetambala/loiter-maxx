@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
-import { AnimatePresence, motion } from 'framer-motion'
+import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated'
 import { useEffect } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
 import { MOTION_TOKENS, getSpringForComponent, getStaggerDelay } from '@/modules/utils/animations'
@@ -13,7 +13,7 @@ const t = getTokens('light')
 
 export default function PeerLobbyScreen() {
   const { draft, applyRemoteState } = useDraftStore()
-  const { setOnMessage } = usePeerClient('', { discover: false })
+  const { setOnMessage, leave } = usePeerClient('', { discover: false })
 
   useEffect(() => {
     setOnMessage((msg) => {
@@ -27,26 +27,37 @@ export default function PeerLobbyScreen() {
     })
   }, [setOnMessage, applyRemoteState])
 
+  const handleBack = () => {
+    leave()
+    router.back()
+  }
+
   if (!draft) return null
 
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
+        <TouchableOpacity style={styles.backRow} onPress={handleBack}>
+          <Text style={styles.back}>← Leave</Text>
+        </TouchableOpacity>
+
         <Text style={styles.heading}>Lobby</Text>
         <Text style={styles.draftName}>{draft.name}</Text>
         <Text style={styles.waiting}>Waiting for host to start the draft…</Text>
 
         <Text style={styles.sectionLabel}>Players ({draft.players.length})</Text>
-        <AnimatePresence>
-          {draft.players.map((player, i) => (
-            <motion.div
+        {draft.players.map((player, i) => {
+          const { damping, stiffness, mass } = getSpringForComponent('LIST_ITEM')
+          return (
+            <Animated.View
               key={player.id}
-              initial={{ opacity: MOTION_TOKENS.opacity.entrance, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{
-                ...getSpringForComponent('LIST_ITEM'),
-                delay: i * getStaggerDelay(draft.players.length),
-              }}
+              entering={SlideInLeft
+                .delay(i * getStaggerDelay(draft.players.length))
+                .springify()
+                .damping(damping)
+                .stiffness(stiffness)
+                .mass(mass)}
+              exiting={SlideOutLeft.springify().damping(damping).stiffness(stiffness)}
             >
               <View style={styles.playerRow}>
                 <View style={styles.playerAvatar}>
@@ -59,9 +70,9 @@ export default function PeerLobbyScreen() {
                   {player.isHost ? ' (host)' : ''}
                 </Text>
               </View>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+            </Animated.View>
+          )
+        })}
       </View>
     </SafeAreaView>
   )
@@ -74,6 +85,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: t.semantic.spacing.lg,
     paddingTop: t.semantic.spacing.md,
   },
+  backRow: { marginBottom: t.semantic.spacing.sm },
+  back: { color: t.semantic.color.feedback.danger, fontSize: 16, fontWeight: '500' },
   heading: {
     fontSize: 28,
     fontWeight: '700',

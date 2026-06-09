@@ -16,6 +16,7 @@ import {
   stopDiscovery,
 } from 'expo-nearby-connections'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDraftStore } from '@/games/snake-draft/store'
 
 export type PeerMessage = { type: string; [key: string]: unknown }
 
@@ -73,9 +74,10 @@ export function useHostPeer(
       onConnected(({ peerId }) =>
         setConnectedPeerIds((prev) => (prev.includes(peerId) ? prev : [...prev, peerId]))
       ),
-      onDisconnected(({ peerId }) =>
+      onDisconnected(({ peerId }) => {
         setConnectedPeerIds((prev) => prev.filter((id) => id !== peerId))
-      ),
+        useDraftStore.getState().markPlayerDisconnected(peerId)
+      }),
       onTextReceived(({ peerId, text }) => {
         try {
           const msg = JSON.parse(text) as PeerMessage
@@ -100,9 +102,10 @@ export function useHostPeer(
       onConnected(({ peerId }) =>
         setConnectedPeerIds((prev) => (prev.includes(peerId) ? prev : [...prev, peerId]))
       ),
-      onDisconnected(({ peerId }) =>
+      onDisconnected(({ peerId }) => {
         setConnectedPeerIds((prev) => prev.filter((id) => id !== peerId))
-      ),
+        useDraftStore.getState().markPlayerDisconnected(peerId)
+      }),
       onTextReceived(({ peerId, text }) => {
         try {
           const msg = JSON.parse(text) as PeerMessage

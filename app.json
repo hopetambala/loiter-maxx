@@ -8,6 +8,11 @@
     "scheme": "loitermaxx",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#161616"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.loitermaxx.app"
@@ -15,6 +20,7 @@
     "platforms": ["ios"],
     "plugins": [
       "expo-router",
+      "expo-dev-client",
       "expo-status-bar",
       [
         "expo-nearby-connections",

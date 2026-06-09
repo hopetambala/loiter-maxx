@@ -1,9 +1,12 @@
 import { router } from 'expo-router'
-import { AnimatePresence, motion } from 'framer-motion'
+import Animated, { FadeInDown } from 'react-native-reanimated'
+import { useEffect, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { MOTION_TOKENS, getSpringForComponent, getStaggerDelay } from '@/modules/utils/animations'
 import { getTokens } from '@/modules/theme/tokens'
+import { loadDraftHistory } from '@/modules/storage/draftHistory'
+import type { HistoryEntry } from '@/modules/storage/draftHistory'
 
 const t = getTokens('light')
 
@@ -16,39 +19,86 @@ const GAMES = [
   },
 ]
 
+function formatDate(iso: string): string {
+  const d = new Date(iso)
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function HistoryCard({ entry, index }: { entry: HistoryEntry; index: number }) {
+  const { damping, stiffness, mass } = getSpringForComponent('CARD')
+  return (
+    <Animated.View
+      entering={FadeInDown
+        .delay(index * getStaggerDelay(3))
+        .springify()
+        .damping(damping)
+        .stiffness(stiffness)
+        .mass(mass)}
+    >
+      <TouchableOpacity
+        style={styles.historyCard}
+        activeOpacity={MOTION_TOKENS.opacity.interactive}
+        onPress={() => router.push({ pathname: '/(games)/snake-draft/results', params: { id: entry.id } })}
+      >
+        <View style={styles.historyCardMain}>
+          <Text style={styles.historyName} numberOfLines={1}>{entry.name}</Text>
+          <Text style={styles.historyDate}>{formatDate(entry.completedAt)}</Text>
+        </View>
+        <Text style={styles.historyMeta}>
+          {entry.playerCount} players · {entry.positionCount} positions
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  )
+}
+
 export default function HomeScreen() {
+  const [history, setHistory] = useState<HistoryEntry[]>([])
+
+  useEffect(() => {
+    loadDraftHistory().then((entries) => setHistory(entries.slice(0, 3)))
+  }, [])
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
         <Text style={styles.appTitle}>Loiter Maxx</Text>
-        <Text style={styles.subtitle}>Pick your game</Text>
 
-        <AnimatePresence>
-          {GAMES.map((game, i) => (
-            <motion.div
+        {/* Recent drafts */}
+        {history.length > 0 && (
+          <View style={styles.historySection}>
+            <Text style={styles.sectionLabel}>Recent Drafts</Text>
+            {history.map((entry, i) => (
+              <HistoryCard key={entry.id} entry={entry} index={i} />
+            ))}
+          </View>
+        )}
+
+        {/* Game list */}
+        <Text style={styles.subtitle}>Pick your game</Text>
+        {GAMES.map((game, i) => {
+          const { damping, stiffness, mass } = getSpringForComponent('CARD')
+          return (
+            <Animated.View
               key={game.id}
-              initial={{
-                opacity: MOTION_TOKENS.opacity.entrance,
-                scale: MOTION_TOKENS.scale.entrance,
-                y: 10,
-              }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{
-                ...getSpringForComponent('CARD'),
-                delay: i * getStaggerDelay(GAMES.length),
-              }}
+              entering={FadeInDown
+                .delay((history.length + i) * getStaggerDelay(GAMES.length + history.length))
+                .springify()
+                .damping(damping)
+                .stiffness(stiffness)
+                .mass(mass)}
             >
               <TouchableOpacity
                 style={styles.gameCard}
                 activeOpacity={MOTION_TOKENS.opacity.interactive}
-                onPress={() => router.push('/(games)/snake-draft/')}
+                onPress={() => router.push('/(games)/snake-draft')}
               >
                 <Text style={styles.gameTitle}>{game.title}</Text>
                 <Text style={styles.gameDescription}>{game.description}</Text>
               </TouchableOpacity>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+            </Animated.View>
+          )
+        })}
       </View>
     </SafeAreaView>
   )
@@ -65,15 +115,53 @@ const styles = StyleSheet.create({
     paddingTop: t.semantic.spacing.xl,
   },
   appTitle: {
-    fontSize: t.semantic.typography.size['3xl'] ?? 32,
+    fontSize: 32,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xl,
+  },
+  historySection: {
+    marginBottom: t.semantic.spacing.xl,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: t.semantic.color.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  historyCard: {
+    backgroundColor: t.semantic.color.surface.raised,
+    borderRadius: t.semantic.borderRadius.lg,
+    padding: t.semantic.spacing.md,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  historyCardMain: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: t.semantic.spacing.xs,
   },
-  subtitle: {
-    fontSize: t.semantic.typography.size.base ?? 16,
+  historyName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: t.semantic.color.text.primary,
+    flex: 1,
+    marginRight: t.semantic.spacing.sm,
+  },
+  historyDate: {
+    fontSize: 13,
+    color: t.semantic.color.text.tertiary,
+  },
+  historyMeta: {
+    fontSize: 13,
     color: t.semantic.color.text.secondary,
-    marginBottom: t.semantic.spacing.xl,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: t.semantic.color.text.secondary,
+    marginBottom: t.semantic.spacing.md,
   },
   gameCard: {
     backgroundColor: t.semantic.color.surface.raised,
@@ -82,13 +170,13 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.md,
   },
   gameTitle: {
-    fontSize: t.semantic.typography.size.xl ?? 20,
+    fontSize: 20,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
   gameDescription: {
-    fontSize: t.semantic.typography.size.sm ?? 14,
+    fontSize: 14,
     color: t.semantic.color.text.secondary,
     lineHeight: 20,
   },

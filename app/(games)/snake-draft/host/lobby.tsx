@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { AnimatePresence, motion } from 'framer-motion'
+import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated'
 import { useEffect } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -8,11 +8,12 @@ import { MOTION_TOKENS, getSpringForComponent, getStaggerDelay } from '@/modules
 import { useHostPeer } from '@/modules/peer/usePeer'
 import { useDraftStore, handlePeerAction, makeJoinAccepted, makeStateUpdate } from '@/games/snake-draft/store'
 import type { PeerAction } from '@/games/snake-draft/types'
+import AnimatedPressable from '@/components/AnimatedPressable'
 
 const t = getTokens('light')
 
 export default function HostLobbyScreen() {
-  const { draft, localPlayerId, startDraft } = useDraftStore()
+  const { draft, startDraft } = useDraftStore()
   const { connectedPeerIds, broadcast, sendTo, setOnMessage } = useHostPeer(
     draft?.code ?? '',
     draft?.players[0]?.name ?? 'Host'
@@ -64,16 +65,18 @@ export default function HostLobbyScreen() {
 
         {/* Players */}
         <Text style={styles.sectionLabel}>Players ({draft.players.length})</Text>
-        <AnimatePresence>
-          {draft.players.map((player, i) => (
-            <motion.div
+        {draft.players.map((player, i) => {
+          const { damping, stiffness, mass } = getSpringForComponent('LIST_ITEM')
+          return (
+            <Animated.View
               key={player.id}
-              initial={{ opacity: MOTION_TOKENS.opacity.entrance, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{
-                ...getSpringForComponent('LIST_ITEM'),
-                delay: i * getStaggerDelay(draft.players.length),
-              }}
+              entering={SlideInLeft
+                .delay(i * getStaggerDelay(draft.players.length))
+                .springify()
+                .damping(damping)
+                .stiffness(stiffness)
+                .mass(mass)}
+              exiting={SlideOutLeft.springify().damping(damping).stiffness(stiffness)}
             >
               <View style={styles.playerRow}>
                 <View style={styles.playerAvatar}>
@@ -84,32 +87,28 @@ export default function HostLobbyScreen() {
                   {player.isHost ? ' (you)' : ''}
                 </Text>
               </View>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+            </Animated.View>
+          )
+        })}
 
         {connectedPeerIds.length === 0 && draft.players.length === 1 && (
           <Text style={styles.waiting}>Waiting for players to join…</Text>
         )}
 
         {/* Start button */}
-        <motion.div
-          whileTap={{ scale: canStart ? MOTION_TOKENS.scale.press : 1 }}
-          transition={getSpringForComponent('BUTTON')}
-          style={styles.startBtnWrapper}
-        >
-          <TouchableOpacity
+        <View style={styles.startBtnWrapper}>
+          <AnimatedPressable
             style={[styles.startBtn, !canStart && styles.startBtnDisabled]}
             onPress={handleStartDraft}
             disabled={!canStart}
           >
             <Text style={styles.startBtnText}>Start Draft</Text>
-          </TouchableOpacity>
-        </motion.div>
+          </AnimatedPressable>
 
-        {!canStart && (
-          <Text style={styles.startHint}>Need at least 2 players to start</Text>
-        )}
+          {!canStart && (
+            <Text style={styles.startHint}>Need at least 2 players to start</Text>
+          )}
+        </View>
       </View>
     </SafeAreaView>
   )
@@ -192,12 +191,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: t.semantic.spacing.lg,
   },
-  startBtnWrapper: { marginTop: 'auto', marginBottom: t.semantic.spacing.sm },
+  startBtnWrapper: { marginTop: 'auto', paddingBottom: t.semantic.spacing.md },
   startBtn: {
     backgroundColor: t.semantic.color.action.primary,
     borderRadius: t.semantic.borderRadius.lg,
     padding: t.semantic.spacing.md,
     alignItems: 'center',
+    marginBottom: t.semantic.spacing.sm,
   },
   startBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
   startBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
@@ -205,6 +205,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
-    marginBottom: t.semantic.spacing.md,
   },
 })

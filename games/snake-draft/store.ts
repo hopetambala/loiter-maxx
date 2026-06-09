@@ -7,7 +7,15 @@ import {
   buildSnakeSequence,
   reorderPositions,
 } from './logic'
-import type { DraftMode, DraftState, HostBroadcast, PeerAction, Player, Position } from './types'
+import type {
+  DraftMode,
+  DraftState,
+  GameMode,
+  HostBroadcast,
+  PeerAction,
+  Player,
+  Position,
+} from './types'
 
 function generateCode(): string {
   return String(Math.floor(1000 + Math.random() * 9000))
@@ -19,13 +27,21 @@ interface DraftStore {
   isHost: boolean
 
   // ─── Host actions ─────────────────────────────────────────────────────────
-  createDraft: (draftName: string, hostName: string, mode: DraftMode) => DraftState
+  createDraft: (
+    draftName: string,
+    hostName: string,
+    mode: DraftMode,
+    gameMode: GameMode,
+    passAndPlayNames?: string[]
+  ) => DraftState
   addPosition: (name: string) => void
   removePosition: (positionId: string) => void
   reorderPositions: (fromIndex: number, toIndex: number) => void
   addPoolItem: (value: string) => void
   removePoolItem: (value: string) => void
   addPlayer: (playerName: string, peerId: string) => Player
+  markPlayerDisconnected: (peerId: string) => void
+  markPlayerConnected: (peerId: string, newPeerId: string) => void
   startDraft: () => void
 
   // ─── Shared actions ───────────────────────────────────────────────────────
@@ -47,16 +63,33 @@ export const useDraftStore = create<DraftStore>((set, get) => ({
   localPlayerId: null,
   isHost: false,
 
-  createDraft: (draftName, hostName, mode) => {
+  createDraft: (draftName, hostName, mode, gameMode, passAndPlayNames) => {
     const hostId = randomUUID()
+    const hostPlayer: Player = {
+      id: hostId,
+      name: hostName,
+      isHost: true,
+      peerId: 'local',
+      connected: true,
+    }
+
+    const extraPlayers: Player[] = (passAndPlayNames ?? []).map((name) => ({
+      id: randomUUID(),
+      name,
+      isHost: false,
+      peerId: 'local',
+      connected: true,
+    }))
+
     const draft: DraftState = {
       id: randomUUID(),
       code: generateCode(),
       name: draftName,
       mode,
+      gameMode,
       pool: [],
       positions: [],
-      players: [{ id: hostId, name: hostName, isHost: true, peerId: 'local' }],
+      players: [hostPlayer, ...extraPlayers],
       picks: [],
       snakeSequence: [],
       currentPickIndex: 0,
@@ -130,7 +163,13 @@ export const useDraftStore = create<DraftStore>((set, get) => ({
     }),
 
   addPlayer: (playerName, peerId) => {
-    const player: Player = { id: randomUUID(), name: playerName, isHost: false, peerId }
+    const player: Player = {
+      id: randomUUID(),
+      name: playerName,
+      isHost: false,
+      peerId,
+      connected: true,
+    }
     set((s) => {
       if (!s.draft) return s
       return {
@@ -143,6 +182,34 @@ export const useDraftStore = create<DraftStore>((set, get) => ({
     })
     return player
   },
+
+  markPlayerDisconnected: (peerId) =>
+    set((s) => {
+      if (!s.draft) return s
+      return {
+        draft: {
+          ...s.draft,
+          players: s.draft.players.map((p) =>
+            p.peerId === peerId ? { ...p, connected: false } : p
+          ),
+          version: s.draft.version + 1,
+        },
+      }
+    }),
+
+  markPlayerConnected: (peerId, newPeerId) =>
+    set((s) => {
+      if (!s.draft) return s
+      return {
+        draft: {
+          ...s.draft,
+          players: s.draft.players.map((p) =>
+            p.peerId === peerId ? { ...p, peerId: newPeerId, connected: true } : p
+          ),
+          version: s.draft.version + 1,
+        },
+      }
+    }),
 
   startDraft: () =>
     set((s) => {
@@ -191,18 +258,21 @@ export const useDraftStore = create<DraftStore>((set, get) => ({
 
 // ─── Host message handler factory ─────────────────────────────────────────────
 
-/**
- * Returns a handler the host uses to process incoming peer actions.
- * Mutates the store and returns the updated state for broadcasting.
- */
 export function handlePeerAction(action: PeerAction, fromPeerId: string): DraftState | null {
-  const { draft, addPlayer, makePick, movePick, removePick, startDraft } = useDraftStore.getState()
+  const store = useDraftStore.getState()
+  const { draft, addPlayer, makePick, movePick, removePick, startDraft } = store
   if (!draft) return null
 
   switch (action.type) {
     case 'JOIN_REQUEST': {
-      const existing = draft.players.find((p) => p.peerId === fromPeerId)
-      if (!existing) addPlayer(action.playerName, fromPeerId)
+      // Check for an existing player with the same name — that's a rejoin.
+      const existing = draft.players.find((p) => p.name === action.playerName)
+      if (existing) {
+        // Re-associate the slot with the new peerId and mark connected.
+        useDraftStore.getState().markPlayerConnected(existing.peerId, fromPeerId)
+      } else {
+        addPlayer(action.playerName, fromPeerId)
+      }
       return useDraftStore.getState().draft
     }
     case 'MAKE_PICK':

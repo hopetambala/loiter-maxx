@@ -1,5 +1,5 @@
 import { router } from 'expo-router'
-import { motion } from 'framer-motion'
+import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useEffect, useState } from 'react'
 import {
   KeyboardAvoidingView,
@@ -27,7 +27,8 @@ export default function JoinScreen() {
   const [pendingJoinName, setPendingJoinName] = useState<string | null>(null)
 
   const { setJoinedAsPeer } = useDraftStore()
-  const { discoveredHosts, connectedHostId, connectToHost, sendToHost, setOnMessage } = usePeerClient(myName || 'Player')
+  const { discoveredHosts, connectedHostId, connectToHost, sendToHost, setOnMessage, leave } =
+    usePeerClient(myName || 'Player')
 
   const matchingHosts = discoveredHosts.filter((h) => h.draftCode === code)
 
@@ -40,6 +41,9 @@ export default function JoinScreen() {
         router.replace('/(games)/snake-draft/lobby')
       } else if (broadcast.type === 'STATE_UPDATE') {
         useDraftStore.getState().applyRemoteState(broadcast.state)
+      } else if (broadcast.type === 'JOIN_REJECTED') {
+        setConnecting(false)
+        setPendingJoinName(null)
       }
     })
   }, [setOnMessage, setJoinedAsPeer])
@@ -59,6 +63,11 @@ export default function JoinScreen() {
     connectToHost(hostPeerId)
   }
 
+  const handleBack = () => {
+    leave()
+    router.back()
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -66,7 +75,7 @@ export default function JoinScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <TouchableOpacity onPress={() => router.back()} style={styles.backRow}>
+          <TouchableOpacity onPress={handleBack} style={styles.backRow}>
             <Text style={styles.back}>← Back</Text>
           </TouchableOpacity>
 
@@ -79,6 +88,7 @@ export default function JoinScreen() {
             onChangeText={setMyName}
             placeholder="e.g. Jordan"
             placeholderTextColor={t.semantic.color.text.tertiary}
+            editable={!connecting}
           />
 
           <Text style={styles.label}>4-digit code</Text>
@@ -90,39 +100,42 @@ export default function JoinScreen() {
             placeholderTextColor={t.semantic.color.text.tertiary}
             keyboardType="number-pad"
             maxLength={4}
+            editable={!connecting}
           />
 
           {code.length === 4 && myName.trim().length > 0 && (
             <View>
-              {matchingHosts.length === 0 ? (
+              {connecting ? (
+                <Text style={styles.searching}>Connecting…</Text>
+              ) : matchingHosts.length === 0 ? (
                 <Text style={styles.searching}>
                   Searching for nearby draft with code {code}…
                 </Text>
               ) : (
                 <>
                   <Text style={styles.foundLabel}>Found nearby</Text>
-                  {matchingHosts.map((host, i) => (
-                    <motion.div
-                      key={host.peerId}
-                      initial={{ opacity: MOTION_TOKENS.opacity.entrance, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        ...getSpringForComponent('CARD'),
-                        delay: i * getStaggerDelay(matchingHosts.length),
-                      }}
-                    >
-                      <TouchableOpacity
-                        style={styles.hostCard}
-                        onPress={() => handleConnect(host.peerId)}
-                        disabled={connecting}
+                  {matchingHosts.map((host, i) => {
+                    const { damping, stiffness, mass } = getSpringForComponent('CARD')
+                    return (
+                      <Animated.View
+                        key={host.peerId}
+                        entering={FadeInDown
+                          .delay(i * getStaggerDelay(matchingHosts.length))
+                          .springify()
+                          .damping(damping)
+                          .stiffness(stiffness)
+                          .mass(mass)}
                       >
-                        <Text style={styles.hostName}>{host.displayName}'s draft</Text>
-                        <Text style={styles.hostJoin}>
-                          {connecting ? 'Connecting…' : 'Tap to join →'}
-                        </Text>
-                      </TouchableOpacity>
-                    </motion.div>
-                  ))}
+                        <TouchableOpacity
+                          style={styles.hostCard}
+                          onPress={() => handleConnect(host.peerId)}
+                        >
+                          <Text style={styles.hostName}>{host.displayName}'s draft</Text>
+                          <Text style={styles.hostJoin}>Tap to join →</Text>
+                        </TouchableOpacity>
+                      </Animated.View>
+                    )
+                  })}
                 </>
               )}
             </View>
