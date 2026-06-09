@@ -1,6 +1,8 @@
+import * as Clipboard from 'expo-clipboard'
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
@@ -27,6 +29,7 @@ export default function HostLobbyScreen() {
         if (!updatedState) return
         const player = updatedState.players.find((p) => p.peerId === fromPeerId)
         if (player) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
           sendTo(fromPeerId, makeJoinAccepted(player.id, updatedState))
           broadcast(makeStateUpdate(updatedState))
         }
@@ -35,10 +38,21 @@ export default function HostLobbyScreen() {
   }, [setOnMessage, sendTo, broadcast])
 
   const handleStartDraft = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
     startDraft()
     const updated = useDraftStore.getState().draft
     if (updated) broadcast(makeStateUpdate(updated))
     router.replace('/(games)/snake-draft/draft')
+  }
+
+  const [copied, setCopied] = useState(false)
+
+  const handleCopyCode = async () => {
+    if (!draft) return
+    await Clipboard.setStringAsync(draft.code)
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   const canStart = (draft?.players.length ?? 0) >= 2
@@ -48,14 +62,19 @@ export default function HostLobbyScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        <Text style={styles.heading}>Lobby</Text>
+        <Text style={styles.heading}>The Lobby</Text>
+        <Text style={styles.subheading}>{draft.name}</Text>
 
-        {/* Draft code */}
-        <View style={styles.codeCard}>
+        {/* Draft code — tap to copy */}
+        <TouchableOpacity
+          style={styles.codeCard}
+          onPress={handleCopyCode}
+          activeOpacity={MOTION_TOKENS.opacity.interactive}
+        >
           <Text style={styles.codeLabel}>Share this code</Text>
           <Text style={styles.code}>{draft.code}</Text>
-          <Text style={styles.codeHint}>Others enter this code to join your draft</Text>
-        </View>
+          <Text style={styles.codeHint}>{copied ? '✓ Copied!' : 'Tap to copy'}</Text>
+        </TouchableOpacity>
 
         {/* Draft info */}
         <Text style={styles.draftName}>{draft.name}</Text>
@@ -92,7 +111,7 @@ export default function HostLobbyScreen() {
         })}
 
         {connectedPeerIds.length === 0 && draft.players.length === 1 && (
-          <Text style={styles.waiting}>Waiting for players to join…</Text>
+          <Text style={styles.waiting}>👀 Waiting for the crew — share the code and they'll show up</Text>
         )}
 
         {/* Start button */}
@@ -125,6 +144,11 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xs,
+  },
+  subheading: {
+    fontSize: 15,
+    color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.lg,
   },
   codeCard: {

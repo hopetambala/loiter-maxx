@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, { FadeInDown } from 'react-native-reanimated'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
@@ -25,6 +26,8 @@ export default function JoinScreen() {
   const [code, setCode] = useState('')
   const [connecting, setConnecting] = useState(false)
   const [pendingJoinName, setPendingJoinName] = useState<string | null>(null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const connectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { setJoinedAsPeer } = useDraftStore()
   const { discoveredHosts, connectedHostId, connectToHost, sendToHost, setOnMessage, leave } =
@@ -37,13 +40,18 @@ export default function JoinScreen() {
     setOnMessage((msg) => {
       const broadcast = msg as HostBroadcast
       if (broadcast.type === 'JOIN_ACCEPTED') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+        if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current)
         setJoinedAsPeer(broadcast.playerId, broadcast.state)
         router.replace('/(games)/snake-draft/lobby')
       } else if (broadcast.type === 'STATE_UPDATE') {
         useDraftStore.getState().applyRemoteState(broadcast.state)
       } else if (broadcast.type === 'JOIN_REJECTED') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
+        if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current)
         setConnecting(false)
         setPendingJoinName(null)
+        setErrorMessage("Couldn't get in — the host may have closed the lobby.")
       }
     })
   }, [setOnMessage, setJoinedAsPeer])
@@ -58,9 +66,22 @@ export default function JoinScreen() {
 
   const handleConnect = (hostPeerId: string) => {
     if (!myName.trim() || connecting) return
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     setConnecting(true)
+    setErrorMessage(null)
     setPendingJoinName(myName.trim())
     connectToHost(hostPeerId)
+    if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current)
+    connectTimeoutRef.current = setTimeout(() => {
+      setConnecting((stillConnecting) => {
+        if (stillConnecting) {
+          setErrorMessage("Couldn't connect — is someone nearby?")
+          setPendingJoinName(null)
+          return false
+        }
+        return stillConnecting
+      })
+    }, 10000)
   }
 
   const handleBack = () => {
@@ -75,6 +96,7 @@ export default function JoinScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <Animated.View entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
           <TouchableOpacity onPress={handleBack} style={styles.backRow}>
             <Text style={styles.back}>← Back</Text>
           </TouchableOpacity>
@@ -103,13 +125,17 @@ export default function JoinScreen() {
             editable={!connecting}
           />
 
+          {errorMessage && (
+            <Text style={styles.errorText}>{errorMessage}</Text>
+          )}
+
           {code.length === 4 && myName.trim().length > 0 && (
             <View>
               {connecting ? (
-                <Text style={styles.searching}>Connecting…</Text>
+                <Text style={styles.searching}>Getting you in…</Text>
               ) : matchingHosts.length === 0 ? (
                 <Text style={styles.searching}>
-                  Searching for nearby draft with code {code}…
+                  Hunting for a nearby draft with code {code}…
                 </Text>
               ) : (
                 <>
@@ -140,6 +166,7 @@ export default function JoinScreen() {
               )}
             </View>
           )}
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -208,4 +235,12 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   hostJoin: { fontSize: 14, color: t.semantic.color.action.primary },
+  errorText: {
+    fontSize: 14,
+    color: t.semantic.color.feedback.danger,
+    textAlign: 'center',
+    marginTop: t.semantic.spacing.md,
+    marginBottom: t.semantic.spacing.sm,
+    paddingHorizontal: t.semantic.spacing.sm,
+  },
 })

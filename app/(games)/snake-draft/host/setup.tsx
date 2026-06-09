@@ -1,4 +1,6 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
+import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useState } from 'react'
 import {
   KeyboardAvoidingView,
@@ -41,6 +43,7 @@ export default function HostSetupScreen() {
     (gameMode === 'online' || filledPlayers.length >= 1)
 
   const handleContinue = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     const passAndPlayNames =
       gameMode === 'pass-and-play' ? filledPlayers : undefined
     createDraft(draftName.trim(), hostName.trim(), draftMode, gameMode, passAndPlayNames)
@@ -87,6 +90,7 @@ export default function HostSetupScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <Animated.View entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backRow}>
             <Text style={styles.back}>← Back</Text>
           </TouchableOpacity>
@@ -100,7 +104,7 @@ export default function HostSetupScreen() {
               <TouchableOpacity
                 key={m}
                 style={[styles.modeBtn, gameMode === m && styles.modeBtnActive]}
-                onPress={() => setGameMode(m)}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setGameMode(m) }}
               >
                 <Text style={[styles.modeBtnText, gameMode === m && styles.modeBtnTextActive]}>
                   {m === 'online' ? 'Online (nearby)' : 'Pass & Play'}
@@ -149,13 +153,13 @@ export default function HostSetupScreen() {
                     placeholderTextColor={t.semantic.color.text.tertiary}
                   />
                   {playerNames.length > 1 && (
-                    <TouchableOpacity style={styles.removeBtn} onPress={() => removePlayerField(i)}>
+                    <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePlayerField(i) }}>
                       <Text style={styles.removeBtnText}>✕</Text>
                     </TouchableOpacity>
                   )}
                 </View>
               ))}
-              <TouchableOpacity style={styles.addPositionBtn} onPress={addPlayerField}>
+              <TouchableOpacity style={styles.addPositionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); addPlayerField() }}>
                 <Text style={styles.addPositionText}>+ Add player</Text>
               </TouchableOpacity>
             </View>
@@ -168,7 +172,7 @@ export default function HostSetupScreen() {
               <TouchableOpacity
                 key={m}
                 style={[styles.modeBtn, draftMode === m && styles.modeBtnActive]}
-                onPress={() => setDraftMode(m)}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setDraftMode(m) }}
               >
                 <Text style={[styles.modeBtnText, draftMode === m && styles.modeBtnTextActive]}>
                   {m === 'free-text' ? 'Free text' : 'Shared pool'}
@@ -190,14 +194,14 @@ export default function HostSetupScreen() {
                   placeholderTextColor={t.semantic.color.text.tertiary}
                   onSubmitEditing={() => addToPool(poolItem)}
                 />
-                <TouchableOpacity style={styles.addBtn} onPress={() => addToPool(poolItem)}>
-                  <Text style={styles.addBtnText}>Add</Text>
+                <TouchableOpacity style={styles.addBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); addToPool(poolItem) }}>
+                  <Text style={styles.addBtnText}>Add to Pool</Text>
                 </TouchableOpacity>
               </View>
               {poolItems.map((item) => (
                 <View key={item} style={styles.chipRow}>
                   <Text style={styles.chip}>{item}</Text>
-                  <TouchableOpacity onPress={() => removeFromPool(item)} hitSlop={8}>
+                  <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removeFromPool(item) }} hitSlop={8}>
                     <Text style={styles.chipRemove}>✕</Text>
                   </TouchableOpacity>
                 </View>
@@ -220,14 +224,14 @@ export default function HostSetupScreen() {
                 placeholderTextColor={t.semantic.color.text.tertiary}
               />
               {positions.length > 1 && (
-                <TouchableOpacity style={styles.removeBtn} onPress={() => removePosition(i)}>
+                <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePosition(i) }}>
                   <Text style={styles.removeBtnText}>✕</Text>
                 </TouchableOpacity>
               )}
             </View>
           ))}
 
-          <TouchableOpacity style={styles.addPositionBtn} onPress={addPositionField}>
+          <TouchableOpacity style={styles.addPositionBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); addPositionField() }}>
             <Text style={styles.addPositionText}>+ Add position</Text>
           </TouchableOpacity>
 
@@ -240,6 +244,7 @@ export default function HostSetupScreen() {
               {gameMode === 'pass-and-play' ? 'Start Draft' : 'Continue to Lobby'}
             </Text>
           </AnimatedPressable>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

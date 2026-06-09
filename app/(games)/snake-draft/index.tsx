@@ -1,4 +1,6 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
+import Animated, { FadeInDown } from 'react-native-reanimated'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { MOTION_TOKENS } from '@/modules/utils/animations'
@@ -12,18 +14,20 @@ export default function SnakeDraftLandingScreen() {
   const reset = useDraftStore((s) => s.reset)
 
   const handleCreate = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     reset()
     router.push('/(games)/snake-draft/host/setup')
   }
 
   const handleJoin = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
     reset()
     router.push('/(games)/snake-draft/join')
   }
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
+      <Animated.View style={styles.container} entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
         <TouchableOpacity style={styles.backRow} onPress={() => router.back()}>
           <Text style={styles.back}>← Back</Text>
         </TouchableOpacity>
@@ -43,7 +47,7 @@ export default function SnakeDraftLandingScreen() {
             <Text style={styles.btnSecondaryText}>Join Draft</Text>
           </AnimatedPressable>
         </View>
-      </View>
+      </Animated.View>
     </SafeAreaView>
   )
 }

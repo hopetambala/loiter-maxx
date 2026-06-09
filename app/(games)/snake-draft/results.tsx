@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
 import Animated, {
   FadeInDown,
@@ -99,7 +100,7 @@ function ByPlayerTab({ draft }: { draft: DraftState }) {
               {player.isHost && <Text style={styles.hostTag}>host</Text>}
             </View>
             {playerPicks.length === 0 ? (
-              <Text style={styles.noPicks}>No picks made</Text>
+              <Text style={styles.noPicks}>Nothing drafted yet 🤷</Text>
             ) : (
               playerPicks.map((pick) => {
                 const position = draft.positions.find((pos) => pos.id === pick.positionId)
@@ -150,13 +151,14 @@ function ReplayTab({ draft }: { draft: DraftState }) {
       <View style={styles.replayControls}>
         <TouchableOpacity
           style={styles.replayBtn}
-          onPress={() => { setReplayIndex(0); setPlaying(false) }}
+          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setReplayIndex(0); setPlaying(false) }}
         >
           <Text style={styles.replayBtnText}>↺ Reset</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.replayBtn, styles.replayBtnPrimary]}
           onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
             if (replayIndex >= orderedPicks.length) {
               setReplayIndex(0)
               setTimeout(() => setPlaying(true), 50)
@@ -249,7 +251,7 @@ export default function ResultsScreen() {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading results…</Text>
+          <Text style={styles.loadingText}>Tallying up the draft…</Text>
         </View>
       </SafeAreaView>
     )
@@ -267,9 +269,9 @@ export default function ResultsScreen() {
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Text style={styles.heading}>{draft.name}</Text>
-          <TouchableOpacity style={styles.shareBtn} onPress={handleShare}>
+          <AnimatedPressable style={styles.shareBtn} onPress={handleShare} springType="snappy">
             <Text style={styles.shareBtnText}>Share</Text>
-          </TouchableOpacity>
+          </AnimatedPressable>
         </View>
         <Text style={styles.subheading}>
           {draft.players.length} players · {draft.positions.length} positions · Draft complete
@@ -281,7 +283,7 @@ export default function ResultsScreen() {
             <TouchableOpacity
               key={key}
               style={[styles.tabBtn, tab === key && styles.tabBtnActive]}
-              onPress={() => setTab(key)}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setTab(key) }}
             >
               <Text style={[styles.tabBtnText, tab === key && styles.tabBtnTextActive]}>
                 {label}
@@ -303,6 +305,7 @@ export default function ResultsScreen() {
         <AnimatedPressable
           style={styles.newDraftBtn}
           onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
             useDraftStore.getState().reset()
             router.replace('/(games)/snake-draft')
           }}
@@ -396,7 +399,7 @@ const styles = StyleSheet.create({
   boardPickerName: {
     fontSize: 12,
     color: t.semantic.color.text.tertiary,
-    marginTop: 2,
+    marginTop: t.semantic.spacing.xxxs,
   },
   boardEmpty: {
     fontSize: 14,
@@ -522,7 +525,7 @@ const styles = StyleSheet.create({
   replayPicker: {
     fontSize: 13,
     color: t.semantic.color.text.tertiary,
-    marginTop: 2,
+    marginTop: t.semantic.spacing.xxxs,
   },
   replayEmpty: {
     alignItems: 'center',

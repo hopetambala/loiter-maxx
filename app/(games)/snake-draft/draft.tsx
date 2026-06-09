@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, {
   useSharedValue,
@@ -115,26 +116,26 @@ function PickModal({
           {isFilled ? (
             <>
               <Text style={styles.modalCurrentPick}>{existingValue}</Text>
-              <TouchableOpacity style={styles.modalAction} onPress={onMove}>
+              <TouchableOpacity style={styles.modalAction} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onMove() }}>
                 <Text style={styles.modalActionText}>Move to another position</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.modalAction, styles.modalActionDanger]}
-                onPress={onRemove}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); onRemove() }}
               >
                 <Text style={styles.modalActionDangerText}>Remove pick</Text>
               </TouchableOpacity>
             </>
           ) : mode === 'pool' ? (
             availablePool.length === 0 ? (
-              <Text style={styles.emptyPool}>All pool items have been picked.</Text>
+              <Text style={styles.emptyPool}>🏆 That's everyone — pool is empty!</Text>
             ) : (
               <ScrollView style={{ maxHeight: 300 }}>
                 {availablePool.map((item) => (
                   <TouchableOpacity
                     key={item}
                     style={styles.poolItem}
-                    onPress={() => handlePick(item)}
+                    onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); handlePick(item) }}
                   >
                     <Text style={styles.poolItemText}>{item}</Text>
                   </TouchableOpacity>
@@ -153,16 +154,16 @@ function PickModal({
               />
               <AnimatedPressable
                 style={[styles.pickBtn, (!text.trim() || !isMyTurn) && styles.pickBtnDisabled]}
-                onPress={() => text.trim() && handlePick(text.trim())}
+                onPress={() => { if (text.trim()) { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); handlePick(text.trim()) } }}
                 disabled={!text.trim()}
               >
-                <Text style={styles.pickBtnText}>Pick</Text>
+                <Text style={styles.pickBtnText}>Lock It In</Text>
               </AnimatedPressable>
             </View>
           )}
 
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeBtnText}>Cancel</Text>
+            <Text style={styles.closeBtnText}>Never Mind</Text>
           </TouchableOpacity>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -223,7 +224,7 @@ function HandoffScreen({ pickerName, onReady }: { pickerName: string; onReady: (
         <Text style={styles.handoffLabel}>Pass the phone to</Text>
         <Text style={styles.handoffName}>{pickerName}</Text>
         <Text style={styles.handoffHint}>When they're ready, tap below.</Text>
-        <AnimatedPressable style={styles.handoffBtn} onPress={onReady} springType="snappy">
+        <AnimatedPressable style={styles.handoffBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onReady() }} springType="snappy">
           <Text style={styles.handoffBtnText}>I'm Ready →</Text>
         </AnimatedPressable>
       </Animated.View>
@@ -275,7 +276,10 @@ export default function DraftBoardScreen() {
   useEffect(() => {
     if (draft?.status === 'complete') {
       saveDraftToHistory(draft).catch(() => {})
-      router.replace('/(games)/snake-draft/results')
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      setTimeout(() => {
+        router.replace('/(games)/snake-draft/results')
+      }, 1500)
     }
   }, [draft?.status])
 
@@ -288,6 +292,19 @@ export default function DraftBoardScreen() {
     }
   }, [draft?.currentPickIndex, isPassAndPlay])
 
+  // Compute isMyTurn above the guard so hooks don't run conditionally.
+  const safeCurrentPickerId = draft ? currentPicker(draft) : null
+  const isMyTurn = safeCurrentPickerId === localPlayerId
+
+  // Fire haptic when it becomes this player's turn.
+  const prevIsMyTurn = useRef<boolean>(false)
+  useEffect(() => {
+    if (isMyTurn && !prevIsMyTurn.current && draft?.status === 'drafting') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    }
+    prevIsMyTurn.current = isMyTurn
+  }, [isMyTurn, draft?.status])
+
   const showToast = (msg: string) => {
     if (toastTimeout.current) clearTimeout(toastTimeout.current)
     setToast(msg)
@@ -296,10 +313,7 @@ export default function DraftBoardScreen() {
 
   if (!draft) return null
 
-  const currentPickerId = currentPicker(draft)
-  const isMyTurn = isPassAndPlay
-    ? currentPickerId === localPlayerId
-    : currentPickerId === localPlayerId
+  const currentPickerId = safeCurrentPickerId
 
   const currentPickerName = draft.players.find((p) => p.id === currentPickerId)?.name
 
@@ -550,7 +564,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   pickValue: { fontSize: 18, fontWeight: '600', color: t.semantic.color.text.primary },
-  pickerName: { fontSize: 12, color: t.semantic.color.text.tertiary, marginTop: 2 },
+  pickerName: { fontSize: 12, color: t.semantic.color.text.tertiary, marginTop: t.semantic.spacing.xxxs },
   emptySlot: { fontSize: 14, color: t.semantic.color.text.tertiary, fontStyle: 'italic' },
   moveHint: {
     backgroundColor: t.semantic.color.surface.raised,
@@ -573,7 +587,7 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: `rgba(0,0,0,${MOTION_TOKENS.opacity.backdrop})`,
+    backgroundColor: `rgba(0,0,0,${MOTION_TOKENS.opacity.backdrop})`, // TODO(dlite): t.semantic.color.surface.overlay missing alpha-channel variant — needs upstream fix
   },
   modalSheet: {
     backgroundColor: t.semantic.color.surface.base,

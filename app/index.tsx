@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useEffect, useState } from 'react'
@@ -38,7 +39,7 @@ function HistoryCard({ entry, index }: { entry: HistoryEntry; index: number }) {
       <TouchableOpacity
         style={styles.historyCard}
         activeOpacity={MOTION_TOKENS.opacity.interactive}
-        onPress={() => router.push({ pathname: '/(games)/snake-draft/results', params: { id: entry.id } })}
+        onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: '/(games)/snake-draft/results', params: { id: entry.id } }) }}
       >
         <View style={styles.historyCardMain}>
           <Text style={styles.historyName} numberOfLines={1}>{entry.name}</Text>
@@ -63,8 +64,16 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
         <Text style={styles.appTitle}>Loiter Maxx</Text>
+        <Text style={styles.appSubtitle}>The party draft. No internet required.</Text>
 
         {/* Recent drafts */}
+        {history.length === 0 && (
+          <View style={styles.historyEmpty}>
+            <Text style={styles.historyEmptyIcon}>🏈</Text>
+            <Text style={styles.historyEmptyHeading}>No drafts yet</Text>
+            <Text style={styles.historyEmptyBody}>Start one and see who gets stuck with kicker.</Text>
+          </View>
+        )}
         {history.length > 0 && (
           <View style={styles.historySection}>
             <Text style={styles.sectionLabel}>Recent Drafts</Text>
@@ -91,7 +100,7 @@ export default function HomeScreen() {
               <TouchableOpacity
                 style={styles.gameCard}
                 activeOpacity={MOTION_TOKENS.opacity.interactive}
-                onPress={() => router.push('/(games)/snake-draft')}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/(games)/snake-draft') }}
               >
                 <Text style={styles.gameTitle}>{game.title}</Text>
                 <Text style={styles.gameDescription}>{game.description}</Text>
@@ -118,7 +127,33 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xs,
+  },
+  appSubtitle: {
+    fontSize: t.semantic.typography.size.sm ?? 14,
+    color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.xl,
+  },
+  historyEmpty: {
+    alignItems: 'center',
+    paddingVertical: t.semantic.spacing.xl,
+    marginBottom: t.semantic.spacing.md,
+  },
+  historyEmptyIcon: {
+    fontSize: 40,
+    marginBottom: t.semantic.spacing.sm,
+  },
+  historyEmptyHeading: {
+    fontSize: t.semantic.typography.size.lg ?? 18,
+    fontWeight: '600',
+    color: t.semantic.color.text.primary,
+    marginBottom: t.semantic.spacing.xs,
+  },
+  historyEmptyBody: {
+    fontSize: t.semantic.typography.size.sm ?? 14,
+    color: t.semantic.color.text.secondary,
+    textAlign: 'center',
+    paddingHorizontal: t.semantic.spacing.lg,
   },
   historySection: {
     marginBottom: t.semantic.spacing.xl,
