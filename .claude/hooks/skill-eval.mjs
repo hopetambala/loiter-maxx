@@ -83,9 +83,9 @@ function buildInstruction(skills) {
     'Step 2 — ACTIVATE: for every YES, call the Skill() tool NOW.',
     'Step 3 — IMPLEMENT: only after Step 2.',
     '',
-    'Rule of thumb: any styling change MUST honor dlite-design-system (no hardcoded',
-    'colors, spacing, or radius values). Any animation MUST honor motion-design-system',
-    '(use MOTION_TOKENS and getSpringForComponent — no hardcoded spring/duration values).',
+    'Rule of thumb: when any UI screen, component, or game interaction is complete,',
+    'invoke ux-review to run all three design-layer agents (dlite tokens, motion system,',
+    'mobile delight) and synthesize a unified fix plan before calling the task done.',
     'Do not skip to implementation without evaluating these.',
   ].join('\n');
 }
