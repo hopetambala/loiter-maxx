@@ -86,29 +86,29 @@ const styles = StyleSheet.create({
     paddingTop: t.semantic.spacing.md,
   },
   backRow: { marginBottom: t.semantic.spacing.sm },
-  back: { color: t.semantic.color.feedback.danger, fontSize: 16, fontWeight: '500' },
+  back: { color: t.semantic.color.feedback.danger, fontSize: t.semantic.typography.size.base, fontWeight: '500' },
   heading: {
-    fontSize: 28,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.sm,
   },
   draftName: {
-    fontSize: 18,
+    fontSize: t.semantic.typography.size.lg,
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.lg,
   },
   waiting: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     marginBottom: t.semantic.spacing.xl,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
     marginBottom: t.semantic.spacing.sm,
   },
   playerRow: {
@@ -125,6 +125,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  playerAvatarText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
-  playerName: { fontSize: 16, color: t.semantic.color.text.primary },
+  playerAvatarText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.base },
+  playerName: { fontSize: t.semantic.typography.size.base, color: t.semantic.color.text.primary },
 })

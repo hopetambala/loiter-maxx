@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.sm,
   },
   draftName: {
-    fontSize: 18,
+    fontSize: t.semantic.typography.size.lg,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     flex: 1,
@@ -519,8 +519,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: t.semantic.spacing.sm,
     paddingVertical: t.semantic.spacing.xs,
   },
-  myTurnText: { color: t.semantic.color.action.primary, fontWeight: '700', fontSize: 13 },
-  otherTurnText: { color: t.semantic.color.text.secondary, fontSize: 13 },
+  myTurnText: { color: t.semantic.color.action.primary, fontWeight: '700', fontSize: t.semantic.typography.size.xs },
+  otherTurnText: { color: t.semantic.color.text.secondary, fontSize: t.semantic.typography.size.xs },
   snakeStrip: {
     paddingLeft: t.semantic.spacing.lg,
     marginBottom: t.semantic.spacing.md,
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   },
   snakeDotPast: { backgroundColor: t.semantic.color.surface.sunken },
   snakeDotCurrent: { backgroundColor: t.semantic.color.action.primary },
-  snakeDotText: { fontSize: 12, fontWeight: '600', color: t.semantic.color.text.secondary },
+  snakeDotText: { fontSize: t.semantic.typography.size.xs, fontWeight: '600', color: t.semantic.color.text.secondary },
   snakeDotTextCurrent: { color: t.semantic.color.text.onPrimary },
   board: { flex: 1 },
   boardContent: {
@@ -550,28 +550,28 @@ const styles = StyleSheet.create({
     borderRadius: t.semantic.borderRadius.lg,
     padding: t.semantic.spacing.md,
     borderWidth: 2,
-    borderColor: 'transparent',
+    borderColor: 'transparent', /* TODO(dlite): use token once t.semantic.color.transparent exists */
   },
   positionCardFilled: { borderColor: t.semantic.color.action.primary },
   positionCardMoving: { borderColor: t.semantic.color.feedback.warning, opacity: 0.7 },
   positionCardTarget: { borderColor: t.semantic.color.feedback.success, borderStyle: 'dashed' },
   positionName: {
-    fontSize: 11,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '700',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
     marginBottom: t.semantic.spacing.xs,
   },
-  pickValue: { fontSize: 18, fontWeight: '600', color: t.semantic.color.text.primary },
-  pickerName: { fontSize: 12, color: t.semantic.color.text.tertiary, marginTop: t.semantic.spacing.xxxs },
-  emptySlot: { fontSize: 14, color: t.semantic.color.text.tertiary, fontStyle: 'italic' },
+  pickValue: { fontSize: t.semantic.typography.size.lg, fontWeight: '600', color: t.semantic.color.text.primary },
+  pickerName: { fontSize: t.semantic.typography.size.xs, color: t.semantic.color.text.tertiary, marginTop: t.semantic.spacing.xxxs },
+  emptySlot: { fontSize: t.semantic.typography.size.sm, color: t.semantic.color.text.tertiary, fontStyle: 'italic' },
   moveHint: {
     backgroundColor: t.semantic.color.surface.raised,
     padding: t.semantic.spacing.sm,
     paddingHorizontal: t.semantic.spacing.lg,
   },
-  moveHintText: { color: t.semantic.color.text.secondary, fontSize: 13, textAlign: 'center' },
+  moveHintText: { color: t.semantic.color.text.secondary, fontSize: t.semantic.typography.size.xs, textAlign: 'center' },
   // Toast
   toast: {
     position: 'absolute',
@@ -582,12 +582,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: t.semantic.spacing.lg,
     paddingVertical: t.semantic.spacing.sm,
   },
-  toastText: { color: t.semantic.color.text.primary, fontSize: 14, fontWeight: '500' },
+  toastText: { color: t.semantic.color.text.primary, fontSize: t.semantic.typography.size.sm, fontWeight: '500' },
   // Modal
   modalOverlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: `rgba(0,0,0,${MOTION_TOKENS.opacity.backdrop})`, // TODO(dlite): t.semantic.color.surface.overlay missing alpha-channel variant — needs upstream fix
+    backgroundColor: `rgba(0,0,0,${MOTION_TOKENS.opacity.backdrop})`, /* TODO(dlite): t.semantic.color.surface.overlay alpha-channel variant missing — needs upstream fix */
   },
   modalSheet: {
     backgroundColor: t.semantic.color.surface.base,
@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.lg,
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: t.semantic.typography.size.xl,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.md,
@@ -616,9 +616,9 @@ const styles = StyleSheet.create({
     padding: t.semantic.spacing.sm,
     marginBottom: t.semantic.spacing.md,
   },
-  notYourTurnText: { color: t.semantic.color.text.secondary, fontSize: 13, textAlign: 'center' },
+  notYourTurnText: { color: t.semantic.color.text.secondary, fontSize: t.semantic.typography.size.xs, textAlign: 'center' },
   modalCurrentPick: {
-    fontSize: 24,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '600',
     color: t.semantic.color.action.primary,
     marginBottom: t.semantic.spacing.lg,
@@ -629,9 +629,9 @@ const styles = StyleSheet.create({
     padding: t.semantic.spacing.md,
     marginBottom: t.semantic.spacing.sm,
   },
-  modalActionText: { color: t.semantic.color.text.primary, fontSize: 16, fontWeight: '500' },
+  modalActionText: { color: t.semantic.color.text.primary, fontSize: t.semantic.typography.size.base, fontWeight: '500' },
   modalActionDanger: { backgroundColor: t.semantic.color.surface.raised },
-  modalActionDangerText: { color: t.semantic.color.feedback.danger, fontSize: 16, fontWeight: '500' },
+  modalActionDangerText: { color: t.semantic.color.feedback.danger, fontSize: t.semantic.typography.size.base, fontWeight: '500' },
   freeTextRow: {
     flexDirection: 'row',
     gap: t.semantic.spacing.sm,
@@ -642,7 +642,7 @@ const styles = StyleSheet.create({
     borderRadius: t.semantic.borderRadius.md,
     padding: t.semantic.spacing.md,
     color: t.semantic.color.text.primary,
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
   },
   pickBtn: {
     backgroundColor: t.semantic.color.action.primary,
@@ -653,16 +653,16 @@ const styles = StyleSheet.create({
     minWidth: 70,
   },
   pickBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
-  pickBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 15 },
+  pickBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 15 /* TODO(dlite): no 15px token — needs upstream fix */ },
   poolItem: {
     backgroundColor: t.semantic.color.surface.raised,
     borderRadius: t.semantic.borderRadius.md,
     padding: t.semantic.spacing.md,
     marginBottom: t.semantic.spacing.xs,
   },
-  poolItemText: { color: t.semantic.color.text.primary, fontSize: 16 },
+  poolItemText: { color: t.semantic.color.text.primary, fontSize: t.semantic.typography.size.base },
   emptyPool: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
     marginVertical: t.semantic.spacing.lg,
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: t.semantic.spacing.sm,
   },
-  closeBtnText: { color: t.semantic.color.text.secondary, fontSize: 15 },
+  closeBtnText: { color: t.semantic.color.text.secondary, fontSize: 15 /* TODO(dlite): no 15px token — needs upstream fix */ },
   // Handoff overlay
   handoffOverlay: {
     position: 'absolute',
@@ -687,18 +687,18 @@ const styles = StyleSheet.create({
     gap: t.semantic.spacing.md,
   },
   handoffLabel: {
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     color: t.semantic.color.text.secondary,
     fontWeight: '500',
   },
   handoffName: {
-    fontSize: 40,
+    fontSize: t.semantic.typography.size['4xl'],
     fontWeight: '800',
     color: t.semantic.color.text.primary,
     textAlign: 'center',
   },
   handoffHint: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
     marginBottom: t.semantic.spacing.lg,
@@ -713,6 +713,6 @@ const styles = StyleSheet.create({
   handoffBtnText: {
     color: t.semantic.color.text.onPrimary,
     fontWeight: '700',
-    fontSize: 18,
+    fontSize: t.semantic.typography.size.lg,
   },
 })
