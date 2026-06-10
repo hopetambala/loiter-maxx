@@ -141,13 +141,13 @@ const styles = StyleSheet.create({
     paddingTop: t.semantic.spacing.md,
   },
   heading: {
-    fontSize: 28,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
   subheading: {
-    fontSize: 15,
+    fontSize: 15, /* TODO(dlite): no 15px token — needs upstream fix */
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.lg,
   },
@@ -159,38 +159,38 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.lg,
   },
   codeLabel: {
-    fontSize: 12,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
     marginBottom: t.semantic.spacing.sm,
   },
   code: {
-    fontSize: 48,
+    fontSize: 48, /* TODO(dlite): no 48px token — needs upstream fix */
     fontWeight: '800',
     color: t.semantic.color.action.primary,
-    letterSpacing: 8,
+    letterSpacing: 8, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
     marginBottom: t.semantic.spacing.sm,
   },
-  codeHint: { fontSize: 13, color: t.semantic.color.text.tertiary },
+  codeHint: { fontSize: t.semantic.typography.size.xs, color: t.semantic.color.text.tertiary },
   draftName: {
-    fontSize: 20,
+    fontSize: t.semantic.typography.size.lg,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
   draftMeta: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.lg,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
     marginBottom: t.semantic.spacing.sm,
   },
   playerRow: {
@@ -207,10 +207,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  playerAvatarText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
-  playerName: { fontSize: 16, color: t.semantic.color.text.primary },
+  playerAvatarText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.base },
+  playerName: { fontSize: t.semantic.typography.size.base, color: t.semantic.color.text.primary },
   waiting: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
     marginTop: t.semantic.spacing.lg,
@@ -224,9 +224,9 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.sm,
   },
   startBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
-  startBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
+  startBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.base },
   startHint: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
   },
