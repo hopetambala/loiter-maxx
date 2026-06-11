@@ -14,7 +14,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
-import { MOTION_TOKENS } from '@/modules/utils/animations'
+import { MOTION_TOKENS, getSpringForComponent } from '@/modules/utils/animations'
 import { useDraftStore } from '@/games/snake-draft/store'
 import type { DraftMode, GameMode } from '@/games/snake-draft/types'
 import AnimatedPressable from '@/components/AnimatedPressable'
@@ -90,7 +90,7 @@ export default function HostSetupScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <Animated.View entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
+          <Animated.View entering={(() => { const { damping, stiffness, mass } = getSpringForComponent('NAVIGATION'); return FadeInDown.springify().damping(damping).stiffness(stiffness).mass(mass) })()}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backRow}>
             <Text style={styles.back}>← Back</Text>
           </TouchableOpacity>
@@ -255,24 +255,24 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: t.semantic.color.surface.base },
   scroll: { paddingHorizontal: t.semantic.spacing.lg, paddingBottom: t.semantic.spacing.xxl },
   backRow: { paddingTop: t.semantic.spacing.md, marginBottom: t.semantic.spacing.lg },
-  back: { color: t.semantic.color.action.primary, fontSize: 16 },
+  back: { color: t.semantic.color.action.primary, fontSize: t.semantic.typography.size.base },
   heading: {
-    fontSize: 28,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xl,
   },
   label: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.xs,
     marginTop: t.semantic.spacing.md,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
   },
   hint: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.tertiary,
     marginBottom: t.semantic.spacing.sm,
   },
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     borderRadius: t.semantic.borderRadius.md,
     padding: t.semantic.spacing.md,
     color: t.semantic.color.text.primary,
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     marginBottom: t.semantic.spacing.sm,
   },
   modeRow: { flexDirection: 'row', gap: t.semantic.spacing.sm, marginBottom: t.semantic.spacing.sm },
@@ -317,12 +317,12 @@ const styles = StyleSheet.create({
     gap: t.semantic.spacing.sm,
     minWidth: 100,
   },
-  chip: { color: t.semantic.color.text.primary, fontSize: 14 },
-  chipRemove: { color: t.semantic.color.feedback.danger, fontSize: 14, fontWeight: '600' },
+  chip: { color: t.semantic.color.text.primary, fontSize: t.semantic.typography.size.md },
+  chipRemove: { color: t.semantic.color.feedback.danger, fontSize: t.semantic.typography.size.md, fontWeight: '600' },
   removeBtn: { padding: t.semantic.spacing.sm },
-  removeBtnText: { color: t.semantic.color.feedback.danger, fontSize: 16 },
+  removeBtnText: { color: t.semantic.color.feedback.danger, fontSize: t.semantic.typography.size.base },
   addPositionBtn: { marginTop: t.semantic.spacing.xs, marginBottom: t.semantic.spacing.xl },
-  addPositionText: { color: t.semantic.color.action.primary, fontSize: 15, fontWeight: '500' },
+  addPositionText: { color: t.semantic.color.action.primary, fontSize: t.semantic.typography.size['md-lg'], fontWeight: '500' },
   continueBtn: {
     backgroundColor: t.semantic.color.action.primary,
     borderRadius: t.semantic.borderRadius.lg,
@@ -331,5 +331,5 @@ const styles = StyleSheet.create({
     marginTop: t.semantic.spacing.md,
   },
   continueBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
-  continueBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 16 },
+  continueBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.base },
 })

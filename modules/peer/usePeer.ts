@@ -15,6 +15,7 @@ import {
   stopAdvertise,
   stopDiscovery,
 } from 'expo-nearby-connections'
+import * as Haptics from 'expo-haptics'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDraftStore } from '@/games/snake-draft/store'
 
@@ -75,6 +76,7 @@ export function useHostPeer(
         setConnectedPeerIds((prev) => (prev.includes(peerId) ? prev : [...prev, peerId]))
       ),
       onDisconnected(({ peerId }) => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
         setConnectedPeerIds((prev) => prev.filter((id) => id !== peerId))
         useDraftStore.getState().markPlayerDisconnected(peerId)
       }),
@@ -103,6 +105,7 @@ export function useHostPeer(
         setConnectedPeerIds((prev) => (prev.includes(peerId) ? prev : [...prev, peerId]))
       ),
       onDisconnected(({ peerId }) => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)
         setConnectedPeerIds((prev) => prev.filter((id) => id !== peerId))
         useDraftStore.getState().markPlayerDisconnected(peerId)
       }),

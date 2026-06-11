@@ -96,7 +96,7 @@ export default function JoinScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <Animated.View entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
+          <Animated.View entering={(() => { const { damping, stiffness, mass } = getSpringForComponent('NAVIGATION'); return FadeInDown.springify().damping(damping).stiffness(stiffness).mass(mass) })()}>
           <TouchableOpacity onPress={handleBack} style={styles.backRow}>
             <Text style={styles.back}>← Back</Text>
           </TouchableOpacity>
@@ -177,49 +177,49 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: t.semantic.color.surface.base },
   scroll: { paddingHorizontal: t.semantic.spacing.lg, paddingBottom: t.semantic.spacing.xxl },
   backRow: { paddingTop: t.semantic.spacing.md, marginBottom: t.semantic.spacing.lg },
-  back: { color: t.semantic.color.action.primary, fontSize: 16 },
+  back: { color: t.semantic.color.action.primary, fontSize: t.semantic.typography.size.base },
   heading: {
-    fontSize: 28,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xl,
   },
   label: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.xs,
     marginTop: t.semantic.spacing.md,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
   },
   input: {
     backgroundColor: t.semantic.color.surface.raised,
     borderRadius: t.semantic.borderRadius.md,
     padding: t.semantic.spacing.md,
     color: t.semantic.color.text.primary,
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     marginBottom: t.semantic.spacing.sm,
   },
   codeInput: {
-    fontSize: 28,
+    fontSize: t.semantic.typography.size['2xl'],
     fontWeight: '700',
-    letterSpacing: 8,
+    letterSpacing: t.semantic.typography.letterSpacing.code,
     textAlign: 'center',
     marginBottom: t.semantic.spacing.xl,
   },
   searching: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
     marginTop: t.semantic.spacing.lg,
   },
   foundLabel: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.sm,
   },
   hostCard: {
@@ -229,14 +229,14 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.sm,
   },
   hostName: {
-    fontSize: 18,
+    fontSize: t.semantic.typography.size.lg,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
-  hostJoin: { fontSize: 14, color: t.semantic.color.action.primary },
+  hostJoin: { fontSize: t.semantic.typography.size.md, color: t.semantic.color.action.primary },
   errorText: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
     color: t.semantic.color.feedback.danger,
     textAlign: 'center',
     marginTop: t.semantic.spacing.md,

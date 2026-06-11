@@ -100,7 +100,7 @@ function ByPlayerTab({ draft }: { draft: DraftState }) {
               {player.isHost && <Text style={styles.hostTag}>host</Text>}
             </View>
             {playerPicks.length === 0 ? (
-              <Text style={styles.noPicks}>Nothing drafted yet 🤷</Text>
+              <Text style={styles.noPicks}>Nothing drafted yet 😮‍💨</Text>
             ) : (
               playerPicks.map((pick) => {
                 const position = draft.positions.find((pos) => pos.id === pick.positionId)
@@ -212,6 +212,81 @@ function ReplayTab({ draft }: { draft: DraftState }) {
   )
 }
 
+// ─── Superlatives Row ──────────────────────────────────────────────────────────
+
+interface Superlative {
+  icon: string
+  label: string
+  value: string
+}
+
+function computeSuperlatives(draft: DraftState): Superlative[] {
+  const orderedPicks = [...draft.picks].sort((a, b) => a.pickOrder - b.pickOrder)
+  const superlatives: Superlative[] = []
+
+  // First pick overall
+  const firstPick = orderedPicks[0]
+  if (firstPick) {
+    const position = draft.positions.find((p) => p.id === firstPick.positionId)
+    superlatives.push({
+      icon: '🐔',
+      label: 'First Pick',
+      value: `${firstPick.value}${position ? ` (${position.name})` : ''}`,
+    })
+  }
+
+  // Last pick overall
+  const lastPick = orderedPicks[orderedPicks.length - 1]
+  if (lastPick && lastPick !== firstPick) {
+    const position = draft.positions.find((p) => p.id === lastPick.positionId)
+    superlatives.push({
+      icon: '🥴',
+      label: 'Last Pick',
+      value: `${lastPick.value}${position ? ` (${position.name})` : ''}`,
+    })
+  }
+
+  // Most picks — player who drafted the most
+  const pickCounts = draft.players.map((player) => ({
+    player,
+    count: orderedPicks.filter((p) => p.pickedBy === player.id).length,
+  }))
+  pickCounts.sort((a, b) => b.count - a.count)
+  const topDrafter = pickCounts[0]
+  if (topDrafter && topDrafter.count > 0) {
+    // Unique positions drafted by this player
+    const playerPicks = orderedPicks.filter((p) => p.pickedBy === topDrafter.player.id)
+    const uniquePositions = new Set(playerPicks.map((p) => p.positionId)).size
+    superlatives.push({
+      icon: '🫵',
+      label: 'Most Positions',
+      value: `${topDrafter.player.name} · ${uniquePositions} spots`,
+    })
+  }
+
+  return superlatives
+}
+
+function SuperlativesRow({ draft }: { draft: DraftState }) {
+  const superlatives = computeSuperlatives(draft)
+  if (superlatives.length === 0) return null
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.superlativesRow}
+    >
+      {superlatives.map((s, i) => (
+        <View key={i} style={styles.superlativeCard}>
+          <Text style={styles.superlativeIcon}>{s.icon}</Text>
+          <Text style={styles.superlativeLabel}>{s.label}</Text>
+          <Text style={styles.superlativeValue} numberOfLines={2}>{s.value}</Text>
+        </View>
+      ))}
+    </ScrollView>
+  )
+}
+
 // ─── Results Screen ────────────────────────────────────────────────────────────
 
 export default function ResultsScreen() {
@@ -234,24 +309,39 @@ export default function ResultsScreen() {
 
   const handleShare = async () => {
     if (!draft) return
-    const date = new Date().toLocaleDateString()
-    const header = `🏆 ${draft.name}\n${date}\n`
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     const orderedPicks = [...draft.picks].sort((a, b) => a.pickOrder - b.pickOrder)
-    const playerCount = draft.players.length
-    const lines = orderedPicks.map((pick, i) => {
-      const round = Math.floor(i / playerCount) + 1
-      const position = draft.positions.find((pos) => pos.id === pick.positionId)
-      const picker = draft.players.find((pl) => pl.id === pick.pickedBy)
-      return `Round ${round} · ${position?.name ?? '?'}: ${pick.value} (${picker?.name})`
-    })
-    await Share.share({ message: header + lines.join('\n') })
+    const firstPick = orderedPicks[0]
+    const firstPickValue = firstPick ? firstPick.value : '—'
+    const firstPickPosition = firstPick ? (draft.positions.find((p) => p.id === firstPick.positionId)?.name ?? '?') : '?'
+    const message = [
+      `🫠 Loiter Maxx — ${draft.name}`,
+      `${draft.players.length} players · ${draft.positions.length} positions`,
+      ``,
+      `Top Pick: ${firstPickValue} (${firstPickPosition})`,
+      ``,
+      `Full board: on your device`,
+    ].join('\n')
+    await Share.share({ message })
   }
 
   if (!draft) {
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Tallying up the draft…</Text>
+          <View style={{ padding: t.semantic.spacing.lg, gap: t.semantic.spacing.sm }}>
+            {[1, 2, 3].map((i) => (
+              <View
+                key={i}
+                style={{
+                  height: 72,
+                  borderRadius: t.semantic.borderRadius.lg,
+                  backgroundColor: t.semantic.color.surface.raised,
+                  opacity: 0.3,
+                }}
+              />
+            ))}
+          </View>
         </View>
       </SafeAreaView>
     )
@@ -276,6 +366,9 @@ export default function ResultsScreen() {
         <Text style={styles.subheading}>
           {draft.players.length} players · {draft.positions.length} positions · Draft complete
         </Text>
+
+        {/* Superlatives */}
+        <SuperlativesRow draft={draft} />
 
         {/* Tab bar */}
         <View style={styles.tabBar}>
@@ -321,7 +414,7 @@ export default function ResultsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: t.semantic.color.surface.base },
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { color: t.semantic.color.text.tertiary, fontSize: 16 },
+  loadingText: { color: t.semantic.color.text.tertiary, fontSize: t.semantic.typography.size.base },
   header: {
     paddingHorizontal: t.semantic.spacing.lg,
     paddingTop: t.semantic.spacing.md,
@@ -336,7 +429,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   heading: {
-    fontSize: 22,
+    fontSize: t.semantic.typography.size.xl,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     flex: 1,
@@ -350,10 +443,10 @@ const styles = StyleSheet.create({
   shareBtnText: {
     color: t.semantic.color.action.primary,
     fontWeight: '600',
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
   },
   subheading: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     marginBottom: t.semantic.spacing.md,
   },
@@ -370,7 +463,7 @@ const styles = StyleSheet.create({
     backgroundColor: t.semantic.color.surface.raised,
   },
   tabBtnActive: { backgroundColor: t.semantic.color.action.primary },
-  tabBtnText: { fontSize: 13, fontWeight: '600', color: t.semantic.color.text.secondary },
+  tabBtnText: { fontSize: t.semantic.typography.size.sm, fontWeight: '600', color: t.semantic.color.text.secondary },
   tabBtnTextActive: { color: t.semantic.color.text.onPrimary },
   tabContent: {
     padding: t.semantic.spacing.lg,
@@ -384,25 +477,25 @@ const styles = StyleSheet.create({
     padding: t.semantic.spacing.md,
   },
   boardPositionName: {
-    fontSize: 11,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '700',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.xs,
   },
   boardPickValue: {
-    fontSize: 18,
+    fontSize: t.semantic.typography.size.lg,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
   },
   boardPickerName: {
-    fontSize: 12,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.tertiary,
     marginTop: t.semantic.spacing.xxxs,
   },
   boardEmpty: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
     color: t.semantic.color.text.tertiary,
     fontStyle: 'italic',
   },
@@ -429,21 +522,21 @@ const styles = StyleSheet.create({
   playerAvatarText: {
     color: t.semantic.color.text.onPrimary,
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
   },
   playerSectionName: {
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     flex: 1,
   },
   hostTag: {
-    fontSize: 11,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.tertiary,
     fontStyle: 'italic',
   },
   noPicks: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
     color: t.semantic.color.text.tertiary,
     fontStyle: 'italic',
   },
@@ -456,12 +549,12 @@ const styles = StyleSheet.create({
     borderTopColor: t.semantic.color.border,
   },
   playerPickPosition: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
     flex: 1,
   },
   playerPickValue: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.md,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     flex: 2,
@@ -483,12 +576,12 @@ const styles = StyleSheet.create({
     borderRadius: t.semantic.borderRadius.md,
     backgroundColor: t.semantic.color.surface.raised,
   },
-  replayBtnText: { color: t.semantic.color.text.secondary, fontWeight: '600', fontSize: 14 },
+  replayBtnText: { color: t.semantic.color.text.secondary, fontWeight: '600', fontSize: t.semantic.typography.size.md },
   replayBtnPrimary: { backgroundColor: t.semantic.color.action.primary },
-  replayBtnPrimaryText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 14 },
+  replayBtnPrimaryText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.md },
   replayCounter: {
     marginLeft: 'auto',
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
   },
   replayCard: {
@@ -502,28 +595,28 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   replayRound: {
-    fontSize: 11,
+    fontSize: t.semantic.typography.size.xs,
     fontWeight: '700',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
   },
   replayPickNum: {
-    fontSize: 11,
+    fontSize: t.semantic.typography.size.xs,
     color: t.semantic.color.text.tertiary,
   },
   replayPosition: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.xs,
   },
   replayValue: {
-    fontSize: 20,
+    fontSize: t.semantic.typography.size.xl,
     fontWeight: '700',
     color: t.semantic.color.text.primary,
   },
   replayPicker: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
     marginTop: t.semantic.spacing.xxxs,
   },
@@ -532,9 +625,38 @@ const styles = StyleSheet.create({
     paddingVertical: t.semantic.spacing.xxl,
   },
   replayEmptyText: {
-    fontSize: 15,
+    fontSize: t.semantic.typography.size['md-lg'],
     color: t.semantic.color.text.tertiary,
     textAlign: 'center',
+  },
+  // Superlatives
+  superlativesRow: {
+    gap: t.semantic.spacing.sm,
+    paddingVertical: t.semantic.spacing.sm,
+    paddingRight: t.semantic.spacing.lg,
+  },
+  superlativeCard: {
+    backgroundColor: t.semantic.color.surface.raised,
+    borderRadius: t.semantic.borderRadius.lg,
+    padding: t.semantic.spacing.md,
+    minWidth: 120,
+    maxWidth: 160,
+    gap: t.semantic.spacing.xxxs,
+  },
+  superlativeIcon: {
+    fontSize: t.semantic.typography.size.xl,
+    marginBottom: t.semantic.spacing.xs,
+  },
+  superlativeLabel: {
+    fontSize: t.semantic.typography.size.xs,
+    fontWeight: '700',
+    color: t.semantic.color.text.secondary,
+    textTransform: 'uppercase',
+  },
+  superlativeValue: {
+    fontSize: t.semantic.typography.size.sm,
+    fontWeight: '600',
+    color: t.semantic.color.text.primary,
   },
   // Footer
   footer: {
@@ -552,6 +674,6 @@ const styles = StyleSheet.create({
   newDraftBtnText: {
     color: t.semantic.color.action.primary,
     fontWeight: '700',
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
   },
 })

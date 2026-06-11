@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
-import Animated, { FadeInDown } from 'react-native-reanimated'
-import { useEffect, useState } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import Animated, { FadeInDown, useSharedValue, useAnimatedStyle, withSequence, withSpring } from 'react-native-reanimated'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { MOTION_TOKENS, getSpringForComponent, getStaggerDelay } from '@/modules/utils/animations'
 import { getTokens } from '@/modules/theme/tokens'
@@ -55,21 +55,84 @@ function HistoryCard({ entry, index }: { entry: HistoryEntry; index: number }) {
 
 export default function HomeScreen() {
   const [history, setHistory] = useState<HistoryEntry[]>([])
+  const [refreshing, setRefreshing] = useState(false)
+
+  // Easter egg: tap the title 5 times for a surprise.
+  const tapCount = useRef(0)
+  const tapResetTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const titleScale = useSharedValue(1)
+  const titleScaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: titleScale.value }] }))
+
+  const loadHistory = useCallback(() => {
+    return loadDraftHistory().then((entries) => setHistory(entries.slice(0, 3)))
+  }, [])
 
   useEffect(() => {
-    loadDraftHistory().then((entries) => setHistory(entries.slice(0, 3)))
-  }, [])
+    loadHistory()
+  }, [loadHistory])
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true)
+    await loadHistory()
+    setRefreshing(false)
+  }, [loadHistory])
+
+  const handleTitleTap = () => {
+    if (tapResetTimer.current) clearTimeout(tapResetTimer.current)
+    tapCount.current += 1
+    tapResetTimer.current = setTimeout(() => { tapCount.current = 0 }, 2000)
+
+    if (tapCount.current >= 5) {
+      tapCount.current = 0
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      // Celebratory scale bounce x3
+      titleScale.value = withSequence(
+        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(1, MOTION_TOKENS.spring.snappy),
+        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(1, MOTION_TOKENS.spring.snappy),
+        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(1, MOTION_TOKENS.spring.snappy)
+      )
+      setTimeout(() => {
+        Alert.alert('', 'You found it. Now go draft something.')
+      }, 300)
+    }
+  }
+
+  // Group memory callback — derives a personality line from history length + recent draft names.
+  const groupMemoryLine: string | null = (() => {
+    if (history.length < 2) return null
+    const last = history[0]
+    if (history.length >= 3) return `${history.length} drafts in the books 🫡`
+    return `Last time: ${last.name}`
+  })()
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        <Text style={styles.appTitle}>Loiter Maxx</Text>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={t.semantic.color.action.primary}
+            title="Checking for drafts..."
+            titleColor={t.semantic.color.text.secondary}
+          />
+        }
+      >
+        <TouchableOpacity onPress={handleTitleTap} activeOpacity={1}>
+          <Animated.Text style={[styles.appTitle, titleScaleStyle]}>Loiter Maxx</Animated.Text>
+        </TouchableOpacity>
         <Text style={styles.appSubtitle}>The party draft. No internet required.</Text>
 
         {/* Recent drafts */}
         {history.length === 0 && (
           <View style={styles.historyEmpty}>
-            <Text style={styles.historyEmptyIcon}>🏈</Text>
+            <Text style={styles.historyEmptyIcon}>🪑</Text>
             <Text style={styles.historyEmptyHeading}>No drafts yet</Text>
             <Text style={styles.historyEmptyBody}>Start one and see who gets stuck with kicker.</Text>
           </View>
@@ -77,6 +140,9 @@ export default function HomeScreen() {
         {history.length > 0 && (
           <View style={styles.historySection}>
             <Text style={styles.sectionLabel}>Recent Drafts</Text>
+            {groupMemoryLine && (
+              <Text style={styles.groupMemory}>{groupMemoryLine}</Text>
+            )}
             {history.map((entry, i) => (
               <HistoryCard key={entry.id} entry={entry} index={i} />
             ))}
@@ -108,7 +174,7 @@ export default function HomeScreen() {
             </Animated.View>
           )
         })}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   )
 }
@@ -118,13 +184,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: t.semantic.color.surface.base,
   },
-  container: {
+  scroll: {
     flex: 1,
+  },
+  container: {
     paddingHorizontal: t.semantic.spacing.lg,
     paddingTop: t.semantic.spacing.xl,
+    paddingBottom: t.semantic.spacing.xxl,
+  },
+  groupMemory: {
+    fontSize: t.semantic.typography.size.sm,
+    color: t.semantic.color.text.tertiary,
+    marginBottom: t.semantic.spacing.sm,
+    fontStyle: 'italic',
   },
   appTitle: {
-    fontSize: 32,
+    fontSize: t.semantic.typography.size['3xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
@@ -140,7 +215,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.md,
   },
   historyEmptyIcon: {
-    fontSize: 40,
+    fontSize: t.semantic.typography.size['4xl'],
     marginBottom: t.semantic.spacing.sm,
   },
   historyEmptyHeading: {
@@ -159,11 +234,11 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xl,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.sm,
   },
   historyCard: {
@@ -179,22 +254,22 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   historyName: {
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     flex: 1,
     marginRight: t.semantic.spacing.sm,
   },
   historyDate: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.tertiary,
   },
   historyMeta: {
-    fontSize: 13,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: t.semantic.typography.size.base,
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.md,
   },
@@ -205,14 +280,14 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.md,
   },
   gameTitle: {
-    fontSize: 20,
+    fontSize: t.semantic.typography.size.xl,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
   gameDescription: {
-    fontSize: 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
-    lineHeight: 20,
+    lineHeight: 20, // TODO(dlite): t.semantic.typography.lineHeight missing — needs upstream fix
   },
 })

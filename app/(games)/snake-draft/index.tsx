@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import Animated, { FadeInDown } from 'react-native-reanimated'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { MOTION_TOKENS } from '@/modules/utils/animations'
+import { getSpringForComponent } from '@/modules/utils/animations'
 import { getTokens } from '@/modules/theme/tokens'
 import { useDraftStore } from '@/games/snake-draft/store'
 import AnimatedPressable from '@/components/AnimatedPressable'
@@ -27,14 +27,14 @@ export default function SnakeDraftLandingScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <Animated.View style={styles.container} entering={FadeInDown.springify().damping(MOTION_TOKENS.spring.smooth.damping).stiffness(MOTION_TOKENS.spring.smooth.stiffness).mass(MOTION_TOKENS.spring.smooth.mass)}>
+      <Animated.View style={styles.container} entering={(() => { const { damping, stiffness, mass } = getSpringForComponent('NAVIGATION'); return FadeInDown.springify().damping(damping).stiffness(stiffness).mass(mass) })()}>
         <TouchableOpacity style={styles.backRow} onPress={() => router.back()}>
           <Text style={styles.back}>← Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.title}>Snake Draft</Text>
+        <Text style={styles.title}>Custom Draft</Text>
         <Text style={styles.description}>
-          Create custom positions — "best dressed", "worst dressed", anything you want — then draft
+          Create custom positions — "goon lord", "frame mogger", anything you want — then draft
           picks in snake order with friends nearby. No internet required.
         </Text>
 
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   description: {
     fontSize: t.semantic.typography.size.base ?? 16,
     color: t.semantic.color.text.secondary,
-    lineHeight: 24,
+    lineHeight: 24, // TODO(dlite): t.semantic.typography.lineHeight missing — needs upstream fix
     marginBottom: t.semantic.spacing.xxl,
   },
   actions: { gap: t.semantic.spacing.md },
@@ -80,12 +80,12 @@ const styles = StyleSheet.create({
     padding: t.semantic.spacing.md,
     alignItems: 'center',
   },
-  btnPrimaryText: { color: t.semantic.color.text.onPrimary, fontWeight: '600', fontSize: 16 },
+  btnPrimaryText: { color: t.semantic.color.text.onPrimary, fontWeight: '600', fontSize: t.semantic.typography.size.base },
   btnSecondary: {
     backgroundColor: t.semantic.color.surface.raised,
     borderRadius: t.semantic.borderRadius.lg,
     padding: t.semantic.spacing.md,
     alignItems: 'center',
   },
-  btnSecondaryText: { color: t.semantic.color.text.primary, fontWeight: '600', fontSize: 16 },
+  btnSecondaryText: { color: t.semantic.color.text.primary, fontWeight: '600', fontSize: t.semantic.typography.size.base },
 })

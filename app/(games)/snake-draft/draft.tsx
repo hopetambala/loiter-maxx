@@ -51,7 +51,7 @@ function Toast({ message }: { message: string }) {
     opacity.value = withTiming(1, { duration: MOTION_TOKENS.duration.quick })
     const timer = setTimeout(() => {
       opacity.value = withTiming(0, { duration: MOTION_TOKENS.duration.quick })
-    }, 1800)
+    }, MOTION_TOKENS.duration.slow * 2)
     return () => clearTimeout(timer)
   }, [])
 
@@ -128,7 +128,7 @@ function PickModal({
             </>
           ) : mode === 'pool' ? (
             availablePool.length === 0 ? (
-              <Text style={styles.emptyPool}>🏆 That's everyone — pool is empty!</Text>
+              <Text style={styles.emptyPool}>🫙 That's everyone — pool is empty!</Text>
             ) : (
               <ScrollView style={{ maxHeight: 300 }}>
                 {availablePool.map((item) => (
@@ -181,7 +181,7 @@ function TurnBadge({ isMyTurn, pickerName }: { isMyTurn: boolean; pickerName?: s
     if (isMyTurn) {
       pulseScale.value = withRepeat(
         withSequence(
-          withSpring(1.06, MOTION_TOKENS.spring.tight),
+          withSpring(MOTION_TOKENS.scale.pulse, MOTION_TOKENS.spring.tight),
           withSpring(1, MOTION_TOKENS.spring.tight)
         ),
         -1,
@@ -240,8 +240,14 @@ export default function DraftBoardScreen() {
   const [movingFromId, setMovingFromId] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [showHandoff, setShowHandoff] = useState(false)
+  const [draftComplete, setDraftComplete] = useState(false)
   const toastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
   const prevPickIndex = useRef<number>(draft?.currentPickIndex ?? 0)
+
+  // Animate the last-picked card: track which positionId was just filled.
+  const [justPickedId, setJustPickedId] = useState<string | null>(null)
+  const pickScale = useSharedValue(1)
+  const pickScaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: pickScale.value }] }))
 
   const isPassAndPlay = draft?.gameMode === 'pass-and-play'
 
@@ -277,9 +283,10 @@ export default function DraftBoardScreen() {
     if (draft?.status === 'complete') {
       saveDraftToHistory(draft).catch(() => {})
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+      setDraftComplete(true)
       setTimeout(() => {
         router.replace('/(games)/snake-draft/results')
-      }, 1500)
+      }, 2000)
     }
   }, [draft?.status])
 
@@ -308,10 +315,26 @@ export default function DraftBoardScreen() {
   const showToast = (msg: string) => {
     if (toastTimeout.current) clearTimeout(toastTimeout.current)
     setToast(msg)
-    toastTimeout.current = setTimeout(() => setToast(null), 2200)
+    toastTimeout.current = setTimeout(() => setToast(null), MOTION_TOKENS.duration.slow * 2)
   }
 
-  if (!draft) return null
+  if (!draft) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: t.semantic.spacing.xl }}>
+          <Text style={{ fontSize: t.semantic.typography.size.lg, fontWeight: '600', color: t.semantic.color.text.primary, marginBottom: t.semantic.spacing.sm, textAlign: 'center' }}>
+            Something went wrong loading the draft.
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: t.semantic.color.surface.raised, borderRadius: t.semantic.borderRadius.lg, paddingVertical: t.semantic.spacing.md, paddingHorizontal: t.semantic.spacing.xl, marginTop: t.semantic.spacing.md }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); router.back() }}
+          >
+            <Text style={{ color: t.semantic.color.action.primary, fontWeight: '700', fontSize: t.semantic.typography.size.base }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    )
+  }
 
   const currentPickerId = safeCurrentPickerId
 
@@ -354,6 +377,12 @@ export default function DraftBoardScreen() {
     }
     sendAction({ type: 'MAKE_PICK', positionId: selectedPosition.id, value })
     makePick(selectedPosition.id, value)
+    // Trigger scale pop on the just-picked card.
+    setJustPickedId(selectedPosition.id)
+    pickScale.value = withSequence(
+      withSpring(1.08, MOTION_TOKENS.spring.tight),
+      withSpring(1, MOTION_TOKENS.spring.snappy)
+    )
     setSelectedPosition(null)
   }
 
@@ -425,6 +454,7 @@ export default function DraftBoardScreen() {
                   .damping(damping)
                   .stiffness(stiffness)
                   .mass(mass)}
+                style={justPickedId === position.id ? pickScaleStyle : undefined}
               >
                 <TouchableOpacity
                   style={[
@@ -493,6 +523,17 @@ export default function DraftBoardScreen() {
           onReady={() => setShowHandoff(false)}
         />
       )}
+
+      {/* Draft complete celebration overlay */}
+      {draftComplete && (
+        <Animated.View entering={FadeIn.duration(MOTION_TOKENS.duration.base)} style={styles.completeOverlay}>
+          <Animated.View entering={FadeInDown.duration(MOTION_TOKENS.duration.base).delay(100)} style={styles.completeCard}>
+            <Text style={styles.completeEmoji}>🤌</Text>
+            <Text style={styles.completeHeading}>Draft locked in!</Text>
+            <Text style={styles.completeBody}>Time to see who won the board.</Text>
+          </Animated.View>
+        </Animated.View>
+      )}
     </SafeAreaView>
   )
 }
@@ -560,7 +601,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.xs,
   },
   pickValue: { fontSize: t.semantic.typography.size.lg, fontWeight: '600', color: t.semantic.color.text.primary },
@@ -653,7 +694,7 @@ const styles = StyleSheet.create({
     minWidth: 70,
   },
   pickBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
-  pickBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: 15 /* TODO(dlite): no 15px token — needs upstream fix */ },
+  pickBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size['md-lg'] },
   poolItem: {
     backgroundColor: t.semantic.color.surface.raised,
     borderRadius: t.semantic.borderRadius.md,
@@ -672,7 +713,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: t.semantic.spacing.sm,
   },
-  closeBtnText: { color: t.semantic.color.text.secondary, fontSize: 15 /* TODO(dlite): no 15px token — needs upstream fix */ },
+  closeBtnText: { color: t.semantic.color.text.secondary, fontSize: t.semantic.typography.size['md-lg'] },
   // Handoff overlay
   handoffOverlay: {
     position: 'absolute',
@@ -714,5 +755,33 @@ const styles = StyleSheet.create({
     color: t.semantic.color.text.onPrimary,
     fontWeight: '700',
     fontSize: t.semantic.typography.size.lg,
+  },
+  // Draft complete overlay
+  completeOverlay: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: t.semantic.color.surface.base,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: t.semantic.spacing.xl,
+  },
+  completeCard: {
+    alignItems: 'center',
+    gap: t.semantic.spacing.md,
+  },
+  completeEmoji: {
+    fontSize: t.semantic.typography.size['4xl'],
+    marginBottom: t.semantic.spacing.sm,
+  },
+  completeHeading: {
+    fontSize: t.semantic.typography.size['3xl'],
+    fontWeight: '800',
+    color: t.semantic.color.text.primary,
+    textAlign: 'center',
+  },
+  completeBody: {
+    fontSize: t.semantic.typography.size.base,
+    color: t.semantic.color.text.secondary,
+    textAlign: 'center',
   },
 })

@@ -17,12 +17,20 @@ A casual multi-game iOS app for playing draft-style games with friends — no in
 
 ## Setup
 
+**First time (or after adding native modules):**
 ```bash
 npm install
-npx expo run:ios
+npm run ios        # builds native app, installs on simulator, starts Metro
 ```
 
-The `ios/` directory is pre-built and Pods are installed. No prebuild step needed unless you add new native modules.
+**After that (Metro only — app already installed):**
+```bash
+npm run start          # connect to installed dev build
+npm run start:clear    # same, but clears Metro cache
+```
+
+> `npm run start` requires the dev build to already be on the simulator. If you get  
+> "No development build installed", run `npm run ios` first.
 
 ---
 
@@ -76,15 +84,15 @@ Host → Peers  JOIN_ACCEPTED | JOIN_REJECTED | STATE_UPDATE
 ## Build & Deploy
 
 ```bash
-# Local simulator (development build)
-npx expo run:ios
+# Local simulator — build + install + launch
+npm run ios
 
 # TestFlight (internal preview)
-eas build --profile preview --platform ios
+npm run build:preview
 
 # App Store
-eas build --profile production --platform ios
-eas submit --platform ios
+npm run build:prod
+npm run submit
 ```
 
 ---

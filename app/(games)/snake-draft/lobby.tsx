@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
@@ -14,13 +15,19 @@ const t = getTokens('light')
 export default function PeerLobbyScreen() {
   const { draft, applyRemoteState } = useDraftStore()
   const { setOnMessage, leave } = usePeerClient('', { discover: false })
+  const prevPlayerCount = useRef<number>(draft?.players.length ?? 0)
 
   useEffect(() => {
     setOnMessage((msg) => {
       const broadcast = msg as HostBroadcast
       if (broadcast.type === 'STATE_UPDATE') {
-        applyRemoteState(broadcast.state)
-        if (broadcast.state.status === 'drafting') {
+        const incoming = broadcast.state
+        if (incoming.players.length > prevPlayerCount.current) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        }
+        prevPlayerCount.current = incoming.players.length
+        applyRemoteState(incoming)
+        if (incoming.status === 'drafting') {
           router.replace('/(games)/snake-draft/draft')
         }
       }
@@ -108,7 +115,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.sm,
   },
   playerRow: {

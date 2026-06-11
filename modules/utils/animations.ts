@@ -19,6 +19,7 @@ export const MOTION_TOKENS = {
     press: 0.95,
     micro: 0.98,
     entrance: 0.98,
+    pulse: 1.06,
     celebrate: 1.2,
   },
   opacity: {

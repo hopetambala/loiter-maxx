@@ -33,8 +33,9 @@
   },
   "scripts": {
     "start": "expo start --dev-client",
-    "ios": "npx pod-install && expo run:ios",
-    "ios:device": "npx pod-install && expo run:ios --device",
+    "start:clear": "expo start --dev-client --clear",
+    "ios": "expo run:ios",
+    "ios:device": "expo run:ios --device",
     "build:dev": "eas build --profile development --platform ios",
     "build:preview": "eas build --profile preview --platform ios",
     "build:prod": "eas build --profile production --platform ios",

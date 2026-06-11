@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard'
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import Animated, { SlideInLeft, SlideOutLeft } from 'react-native-reanimated'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { getTokens } from '@/modules/theme/tokens'
@@ -20,6 +20,7 @@ export default function HostLobbyScreen() {
     draft?.code ?? '',
     draft?.players[0]?.name ?? 'Host'
   )
+  const [starting, setStarting] = useState(false)
 
   useEffect(() => {
     setOnMessage((msg, fromPeerId) => {
@@ -37,8 +38,14 @@ export default function HostLobbyScreen() {
     })
   }, [setOnMessage, sendTo, broadcast])
 
-  const handleStartDraft = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+  const handleStartDraft = async () => {
+    if (starting) return
+    setStarting(true)
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+    await new Promise((r) => setTimeout(r, 300))
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+    await new Promise((r) => setTimeout(r, 300))
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)
     startDraft()
     const updated = useDraftStore.getState().draft
     if (updated) broadcast(makeStateUpdate(updated))
@@ -117,14 +124,14 @@ export default function HostLobbyScreen() {
         {/* Start button */}
         <View style={styles.startBtnWrapper}>
           <AnimatedPressable
-            style={[styles.startBtn, !canStart && styles.startBtnDisabled]}
+            style={[styles.startBtn, (!canStart || starting) && styles.startBtnDisabled]}
             onPress={handleStartDraft}
-            disabled={!canStart}
+            disabled={!canStart || starting}
           >
-            <Text style={styles.startBtnText}>Start Draft</Text>
+            <Text style={styles.startBtnText}>{starting ? 'Draft starting...' : 'Start Draft'}</Text>
           </AnimatedPressable>
 
-          {!canStart && (
+          {!canStart && !starting && (
             <Text style={styles.startHint}>Need at least 2 players to start</Text>
           )}
         </View>
@@ -147,7 +154,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   subheading: {
-    fontSize: 15, /* TODO(dlite): no 15px token — needs upstream fix */
+    fontSize: t.semantic.typography.size['md-lg'],
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.lg,
   },
@@ -163,14 +170,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 1, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
+    letterSpacing: t.semantic.typography.letterSpacing.wider,
     marginBottom: t.semantic.spacing.sm,
   },
   code: {
-    fontSize: 48, /* TODO(dlite): no 48px token — needs upstream fix */
+    fontSize: t.semantic.typography.size['5xl'],
     fontWeight: '800',
     color: t.semantic.color.action.primary,
-    letterSpacing: 8, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
+    letterSpacing: t.semantic.typography.letterSpacing.code,
     marginBottom: t.semantic.spacing.sm,
   },
   codeHint: { fontSize: t.semantic.typography.size.xs, color: t.semantic.color.text.tertiary },
@@ -190,7 +197,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: t.semantic.color.text.secondary,
     textTransform: 'uppercase',
-    letterSpacing: 0.5, // TODO(dlite): t.semantic.typography.letterSpacing missing — needs upstream fix
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
     marginBottom: t.semantic.spacing.sm,
   },
   playerRow: {
