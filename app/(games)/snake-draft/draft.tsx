@@ -109,7 +109,7 @@ function PickModal({
 
           {!isMyTurn && !isFilled && (
             <View style={styles.notYourTurnBanner}>
-              <Text style={styles.notYourTurnText}>It's not your turn to pick here.</Text>
+              <Text style={styles.notYourTurnText}>Hold up — it's {currentPickerName ? `${currentPickerName}'s` : "someone else's"} pick.</Text>
             </View>
           )}
 
@@ -286,7 +286,7 @@ export default function DraftBoardScreen() {
       setDraftComplete(true)
       setTimeout(() => {
         router.replace('/(games)/snake-draft/results')
-      }, 2000)
+      }, 2500)
     }
   }, [draft?.status])
 
@@ -371,16 +371,17 @@ export default function DraftBoardScreen() {
   const handlePick = (value: string) => {
     if (!selectedPosition) return
     if (!isMyTurn) {
-      showToast(`It's ${currentPickerName}'s turn.`)
+      showToast(`Sit tight — ${currentPickerName}'s got this one.`)
       setSelectedPosition(null)
       return
     }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
     sendAction({ type: 'MAKE_PICK', positionId: selectedPosition.id, value })
     makePick(selectedPosition.id, value)
     // Trigger scale pop on the just-picked card.
     setJustPickedId(selectedPosition.id)
     pickScale.value = withSequence(
-      withSpring(1.08, MOTION_TOKENS.spring.tight),
+      withSpring(MOTION_TOKENS.scale.pulse, MOTION_TOKENS.spring.tight),
       withSpring(1, MOTION_TOKENS.spring.snappy)
     )
     setSelectedPosition(null)
@@ -465,6 +466,13 @@ export default function DraftBoardScreen() {
                   ]}
                   onPress={() => handlePositionTap(position)}
                   activeOpacity={MOTION_TOKENS.opacity.interactive}
+                  accessibilityLabel={
+                    pick
+                      ? `${position.name}, picked by ${picker?.name}: ${pick.value}. Tap to edit.`
+                      : isMyTurn
+                        ? `${position.name}, empty — tap to draft`
+                        : `${position.name}, waiting for ${currentPickerName}`
+                  }
                 >
                   <Text style={styles.positionName}>{position.name}</Text>
                   {pick ? (
@@ -507,7 +515,7 @@ export default function DraftBoardScreen() {
           isMyTurn={isMyTurn}
           onNotMyTurn={() => {
             setSelectedPosition(null)
-            showToast(`It's ${currentPickerName}'s turn.`)
+            showToast(`Sit tight — ${currentPickerName}'s got this one.`)
           }}
           onPick={handlePick}
           onMove={handleMoveStart}
@@ -527,7 +535,7 @@ export default function DraftBoardScreen() {
       {/* Draft complete celebration overlay */}
       {draftComplete && (
         <Animated.View entering={FadeIn.duration(MOTION_TOKENS.duration.base)} style={styles.completeOverlay}>
-          <Animated.View entering={FadeInDown.duration(MOTION_TOKENS.duration.base).delay(100)} style={styles.completeCard}>
+          <Animated.View entering={FadeInDown.duration(MOTION_TOKENS.duration.base).delay(MOTION_TOKENS.duration.micro)} style={styles.completeCard}>
             <Text style={styles.completeEmoji}>🤌</Text>
             <Text style={styles.completeHeading}>Draft locked in!</Text>
             <Text style={styles.completeBody}>Time to see who won the board.</Text>
@@ -594,7 +602,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent', /* TODO(dlite): use token once t.semantic.color.transparent exists */
   },
   positionCardFilled: { borderColor: t.semantic.color.action.primary },
-  positionCardMoving: { borderColor: t.semantic.color.feedback.warning, opacity: 0.7 },
+  positionCardMoving: { borderColor: t.semantic.color.feedback.warning, opacity: MOTION_TOKENS.opacity.interactive },
   positionCardTarget: { borderColor: t.semantic.color.feedback.success, borderStyle: 'dashed' },
   positionName: {
     fontSize: t.semantic.typography.size.xs,

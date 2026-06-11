@@ -17,7 +17,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.loitermaxx.app"
     },
-    "platforms": ["ios"],
+    "platforms": [
+      "ios"
+    ],
     "plugins": [
       "expo-router",
       "expo-dev-client",
@@ -33,9 +35,13 @@
       [
         "react-native-permissions",
         {
-          "iosPermissions": ["Bluetooth", "LocalNetwork"]
+          "iosPermissions": [
+            "Bluetooth",
+            "LocalNetwork"
+          ]
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

@@ -4,7 +4,9 @@ import Animated, { FadeInDown } from 'react-native-reanimated'
 import { useState } from 'react'
 import {
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,19 +23,76 @@ import AnimatedPressable from '@/components/AnimatedPressable'
 
 const t = getTokens('light')
 
+const EMOJI_OPTIONS = [
+  '😂','😭','🥴','😤','🫠','🤡',
+  '👀','🥶','💀','🫡','🤯','🙃',
+  '😈','👑','🫵','🤌','💅','🫶',
+  '🏆','🥇','🎯','🎲','🃏','🎮',
+  '🎸','🎤','🎬','📸','🔥','✨',
+  '🍕','🍺','🌮','🍜','🧃','🍑',
+  '🐔','🦆','🦦','🐸','🦄','🐢',
+  '🪑','🫙','🧻','🚽','💩','🪣',
+]
+
+interface PositionEntry {
+  name: string
+  emoji: string
+}
+
+function EmojiPicker({
+  visible,
+  current,
+  onSelect,
+  onClear,
+  onClose,
+}: {
+  visible: boolean
+  current: string
+  onSelect: (e: string) => void
+  onClear: () => void
+  onClose: () => void
+}) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.pickerOverlay} onPress={onClose}>
+        <Pressable style={styles.pickerSheet} onPress={(e) => e.stopPropagation()}>
+          <Text style={styles.pickerTitle}>Pick an icon</Text>
+          <View style={styles.emojiGrid}>
+            {EMOJI_OPTIONS.map((emoji) => (
+              <TouchableOpacity
+                key={emoji}
+                style={[styles.emojiCell, current === emoji && styles.emojiCellActive]}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); onSelect(emoji) }}
+              >
+                <Text style={styles.emojiCellText}>{emoji}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {current ? (
+            <TouchableOpacity style={styles.clearBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); onClear() }}>
+              <Text style={styles.clearBtnText}>Remove icon</Text>
+            </TouchableOpacity>
+          ) : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  )
+}
+
 export default function HostSetupScreen() {
   const [draftName, setDraftName] = useState('')
   const [hostName, setHostName] = useState('')
   const [draftMode, setDraftMode] = useState<DraftMode>('free-text')
   const [gameMode, setGameMode] = useState<GameMode>('online')
-  const [positions, setPositions] = useState<string[]>([''])
+  const [positions, setPositions] = useState<PositionEntry[]>([{ name: '', emoji: '' }])
+  const [pickerOpenFor, setPickerOpenFor] = useState<number | null>(null)
   const [poolItem, setPoolItem] = useState('')
   const [poolItems, setPoolItems] = useState<string[]>([])
   const [playerNames, setPlayerNames] = useState<string[]>([''])
 
   const { createDraft, addPosition, addPoolItem } = useDraftStore()
 
-  const filledPositions = positions.filter((p) => p.trim().length > 0)
+  const filledPositions = positions.filter((p) => p.name.trim().length > 0)
   const filledPlayers = playerNames.filter((n) => n.trim().length > 0)
 
   const canContinue =
@@ -47,13 +106,11 @@ export default function HostSetupScreen() {
     const passAndPlayNames =
       gameMode === 'pass-and-play' ? filledPlayers : undefined
     createDraft(draftName.trim(), hostName.trim(), draftMode, gameMode, passAndPlayNames)
-    filledPositions.forEach((name) => addPosition(name))
+    filledPositions.forEach(({ name, emoji }) => {
+      addPosition(emoji ? `${emoji} ${name.trim()}` : name.trim())
+    })
     poolItems.forEach((item) => addPoolItem(item))
-    if (gameMode === 'pass-and-play') {
-      router.push('/(games)/snake-draft/host/lobby')
-    } else {
-      router.push('/(games)/snake-draft/host/lobby')
-    }
+    router.push('/(games)/snake-draft/host/lobby')
   }
 
   const addToPool = (item: string) => {
@@ -68,9 +125,12 @@ export default function HostSetupScreen() {
     setPoolItems((prev) => prev.filter((i) => i !== item))
 
   const updatePosition = (index: number, value: string) =>
-    setPositions((prev) => prev.map((p, i) => (i === index ? value : p)))
+    setPositions((prev) => prev.map((p, i) => (i === index ? { ...p, name: value } : p)))
 
-  const addPositionField = () => setPositions((prev) => [...prev, ''])
+  const setPositionEmoji = (index: number, emoji: string) =>
+    setPositions((prev) => prev.map((p, i) => (i === index ? { ...p, emoji } : p)))
+
+  const addPositionField = () => setPositions((prev) => [...prev, { name: '', emoji: '' }])
 
   const removePosition = (index: number) =>
     setPositions((prev) => prev.filter((_, i) => i !== index))
@@ -82,6 +142,8 @@ export default function HostSetupScreen() {
 
   const removePlayerField = (index: number) =>
     setPlayerNames((prev) => prev.filter((_, i) => i !== index))
+
+  const openingIndex = pickerOpenFor !== null ? pickerOpenFor : -1
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -153,7 +215,7 @@ export default function HostSetupScreen() {
                     placeholderTextColor={t.semantic.color.text.tertiary}
                   />
                   {playerNames.length > 1 && (
-                    <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePlayerField(i) }}>
+                    <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePlayerField(i) }} accessibilityLabel="Remove player">
                       <Text style={styles.removeBtnText}>✕</Text>
                     </TouchableOpacity>
                   )}
@@ -201,7 +263,7 @@ export default function HostSetupScreen() {
               {poolItems.map((item) => (
                 <View key={item} style={styles.chipRow}>
                   <Text style={styles.chip}>{item}</Text>
-                  <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removeFromPool(item) }} hitSlop={8}>
+                  <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removeFromPool(item) }} hitSlop={8} accessibilityLabel={`Remove ${item} from pool`}>
                     <Text style={styles.chipRemove}>✕</Text>
                   </TouchableOpacity>
                 </View>
@@ -216,15 +278,27 @@ export default function HostSetupScreen() {
           </Text>
           {positions.map((pos, i) => (
             <View key={i} style={styles.inlineRow}>
+              <TouchableOpacity
+                style={styles.emojiBtn}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setPickerOpenFor(i) }}
+                hitSlop={4}
+                accessibilityLabel={pos.emoji ? `Change icon, currently ${pos.emoji}` : "Add icon"}
+              >
+                {pos.emoji ? (
+                  <Text style={styles.emojiBtnFilled}>{pos.emoji}</Text>
+                ) : (
+                  <Text style={styles.emojiBtnEmpty}>+</Text>
+                )}
+              </TouchableOpacity>
               <TextInput
                 style={[styles.input, { flex: 1 }]}
-                value={pos}
+                value={pos.name}
                 onChangeText={(v) => updatePosition(i, v)}
                 placeholder={`Position ${i + 1}`}
                 placeholderTextColor={t.semantic.color.text.tertiary}
               />
               {positions.length > 1 && (
-                <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePosition(i) }}>
+                <TouchableOpacity style={styles.removeBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy); removePosition(i) }} accessibilityLabel="Remove position">
                   <Text style={styles.removeBtnText}>✕</Text>
                 </TouchableOpacity>
               )}
@@ -247,6 +321,20 @@ export default function HostSetupScreen() {
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <EmojiPicker
+        visible={pickerOpenFor !== null}
+        current={openingIndex >= 0 ? positions[openingIndex]?.emoji ?? '' : ''}
+        onSelect={(emoji) => {
+          if (openingIndex >= 0) setPositionEmoji(openingIndex, emoji)
+          setPickerOpenFor(null)
+        }}
+        onClear={() => {
+          if (openingIndex >= 0) setPositionEmoji(openingIndex, '')
+          setPickerOpenFor(null)
+        }}
+        onClose={() => setPickerOpenFor(null)}
+      />
     </SafeAreaView>
   )
 }
@@ -332,4 +420,72 @@ const styles = StyleSheet.create({
   },
   continueBtnDisabled: { opacity: MOTION_TOKENS.opacity.disabled },
   continueBtnText: { color: t.semantic.color.text.onPrimary, fontWeight: '700', fontSize: t.semantic.typography.size.base },
+
+  // Emoji button (left of position input)
+  emojiBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: t.semantic.borderRadius.md,
+    backgroundColor: t.semantic.color.surface.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: t.semantic.spacing.sm,
+  },
+  emojiBtnFilled: { fontSize: t.semantic.typography.size['2xl'] }, // TODO(dlite): no exact 22px token
+  emojiBtnEmpty: {
+    fontSize: t.semantic.typography.size.xl,
+    color: t.semantic.color.text.tertiary,
+    fontWeight: '300',
+    lineHeight: Math.round(t.semantic.typography.size.xl * t.semantic.typography.lineHeight.snug),
+  },
+
+  // Emoji picker modal
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: t.semantic.color.surface.overlay,
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: t.semantic.color.surface.base,
+    borderTopLeftRadius: t.semantic.borderRadius.xl,
+    borderTopRightRadius: t.semantic.borderRadius.xl,
+    paddingHorizontal: t.semantic.spacing.lg,
+    paddingTop: t.semantic.spacing.lg,
+    paddingBottom: t.semantic.spacing.xxl,
+  },
+  pickerTitle: {
+    fontSize: t.semantic.typography.size.sm,
+    fontWeight: '600',
+    color: t.semantic.color.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: t.semantic.typography.letterSpacing.wide,
+    marginBottom: t.semantic.spacing.md,
+  },
+  emojiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.semantic.spacing.xs,
+  },
+  emojiCell: {
+    width: 48,
+    height: 48,
+    borderRadius: t.semantic.borderRadius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiCellActive: {
+    backgroundColor: t.semantic.color.surface.raised,
+  },
+  emojiCellText: { fontSize: t.semantic.typography.size['2xl'] }, // TODO(dlite): no exact 26px token
+  clearBtn: {
+    marginTop: t.semantic.spacing.md,
+    alignSelf: 'center',
+    paddingVertical: t.semantic.spacing.sm,
+    paddingHorizontal: t.semantic.spacing.lg,
+  },
+  clearBtnText: {
+    color: t.semantic.color.feedback.danger,
+    fontSize: t.semantic.typography.size.sm,
+    fontWeight: '500',
+  },
 })

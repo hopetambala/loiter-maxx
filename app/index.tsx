@@ -87,11 +87,11 @@ export default function HomeScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       // Celebratory scale bounce x3
       titleScale.value = withSequence(
-        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(MOTION_TOKENS.scale.celebrate, MOTION_TOKENS.spring.playful),
         withSpring(1, MOTION_TOKENS.spring.snappy),
-        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(MOTION_TOKENS.scale.celebrate, MOTION_TOKENS.spring.playful),
         withSpring(1, MOTION_TOKENS.spring.snappy),
-        withSpring(1.15, MOTION_TOKENS.spring.tight),
+        withSpring(MOTION_TOKENS.scale.celebrate, MOTION_TOKENS.spring.playful),
         withSpring(1, MOTION_TOKENS.spring.snappy)
       )
       setTimeout(() => {
@@ -124,7 +124,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <TouchableOpacity onPress={handleTitleTap} activeOpacity={1}>
+        <TouchableOpacity onPress={handleTitleTap} activeOpacity={1} accessibilityHint="Tap repeatedly to unlock a secret">
           <Animated.Text style={[styles.appTitle, titleScaleStyle]}>Loiter Maxx</Animated.Text>
         </TouchableOpacity>
         <Text style={styles.appSubtitle}>The party draft. No internet required.</Text>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.xs,
   },
   appSubtitle: {
-    fontSize: t.semantic.typography.size.sm ?? 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
     marginBottom: t.semantic.spacing.xl,
   },
@@ -219,13 +219,13 @@ const styles = StyleSheet.create({
     marginBottom: t.semantic.spacing.sm,
   },
   historyEmptyHeading: {
-    fontSize: t.semantic.typography.size.lg ?? 18,
+    fontSize: t.semantic.typography.size.lg,
     fontWeight: '600',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.xs,
   },
   historyEmptyBody: {
-    fontSize: t.semantic.typography.size.sm ?? 14,
+    fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
     textAlign: 'center',
     paddingHorizontal: t.semantic.spacing.lg,
@@ -288,6 +288,6 @@ const styles = StyleSheet.create({
   gameDescription: {
     fontSize: t.semantic.typography.size.sm,
     color: t.semantic.color.text.secondary,
-    lineHeight: 20, // TODO(dlite): t.semantic.typography.lineHeight missing — needs upstream fix
+    lineHeight: Math.round(t.semantic.typography.size.sm * t.semantic.typography.lineHeight.relaxed),
   },
 })

@@ -1,5 +1,7 @@
 import * as Haptics from 'expo-haptics'
+import * as Sharing from 'expo-sharing'
 import { router, useLocalSearchParams } from 'expo-router'
+import { captureRef } from 'react-native-view-shot'
 import Animated, {
   FadeInDown,
   useSharedValue,
@@ -55,7 +57,7 @@ function FullBoardTab({ draft }: { draft: DraftState }) {
                 <Text style={styles.boardPickerName}>by {picker?.name}</Text>
               </>
             ) : (
-              <Text style={styles.boardEmpty}>No pick made</Text>
+              <Text style={styles.boardEmpty}>Nobody wanted it</Text>
             )}
           </Animated.View>
         )
@@ -135,6 +137,7 @@ function ReplayTab({ draft }: { draft: DraftState }) {
             setPlaying(false)
             return prev
           }
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
           return prev + 1
         })
       }, MOTION_TOKENS.duration.substantial)
@@ -264,6 +267,16 @@ function computeSuperlatives(draft: DraftState): Superlative[] {
     })
   }
 
+  // Last one standing — player who made the final pick
+  const lastPicker = draft.players.find((p) => p.id === lastPick?.pickedBy)
+  if (lastPicker) {
+    superlatives.push({
+      icon: '🫡',
+      label: 'Last One Standing',
+      value: `${lastPicker.name} · went out swinging`,
+    })
+  }
+
   return superlatives
 }
 
@@ -287,10 +300,52 @@ function SuperlativesRow({ draft }: { draft: DraftState }) {
   )
 }
 
+// ─── Shareable Card ─────────────────────────────────────────────────────────────
+// Rendered off-screen and captured to an image via react-native-view-shot. This is
+// the designed artifact people screenshot into the group chat — keep it self-contained
+// (no horizontal scroll, app identity baked in).
+
+const ShareCard = ({ draft, cardRef }: { draft: DraftState; cardRef: React.RefObject<View | null> }) => {
+  const superlatives = computeSuperlatives(draft).slice(0, 4)
+  const completedPicks = draft.picks.length
+  const totalSlots = draft.positions.length
+  return (
+    <View style={styles.shareCardWrap} pointerEvents="none">
+      <View ref={cardRef} collapsable={false} style={styles.shareCard}>
+        <Text style={styles.shareCardBrand}>LOITER MAXX 🫠</Text>
+        <Text style={styles.shareCardTitle} numberOfLines={2}>{draft.name}</Text>
+        <Text style={styles.shareCardStats}>
+          {draft.players.length} players · {completedPicks}/{totalSlots} slots filled
+        </Text>
+
+        <View style={styles.shareCardDivider} />
+
+        {superlatives.length === 0 ? (
+          <Text style={styles.shareCardEmpty}>Nobody picked anything. Bold strategy.</Text>
+        ) : (
+          superlatives.map((s, i) => (
+            <View key={i} style={styles.shareCardRow}>
+              <Text style={styles.shareCardRowIcon}>{s.icon}</Text>
+              <View style={styles.shareCardRowText}>
+                <Text style={styles.shareCardRowLabel}>{s.label}</Text>
+                <Text style={styles.shareCardRowValue} numberOfLines={1}>{s.value}</Text>
+              </View>
+            </View>
+          ))
+        )}
+
+        <Text style={styles.shareCardFooter}>Drafted on Loiter Maxx · no wifi, all chaos</Text>
+      </View>
+    </View>
+  )
+}
+
 // ─── Results Screen ────────────────────────────────────────────────────────────
 
 export default function ResultsScreen() {
   const [tab, setTab] = useState<Tab>('board')
+  const shareCardRef = useRef<View>(null)
+  const [sharing, setSharing] = useState(false)
   const [draft, setDraft] = useState<DraftState | null>(null)
   const params = useLocalSearchParams<{ id?: string }>()
   const storeDraft = useDraftStore((s) => s.draft)
@@ -308,21 +363,36 @@ export default function ResultsScreen() {
   }, [params.id, storeDraft])
 
   const handleShare = async () => {
-    if (!draft) return
+    if (!draft || sharing) return
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+
     const orderedPicks = [...draft.picks].sort((a, b) => a.pickOrder - b.pickOrder)
     const firstPick = orderedPicks[0]
     const firstPickValue = firstPick ? firstPick.value : '—'
-    const firstPickPosition = firstPick ? (draft.positions.find((p) => p.id === firstPick.positionId)?.name ?? '?') : '?'
-    const message = [
-      `🫠 Loiter Maxx — ${draft.name}`,
-      `${draft.players.length} players · ${draft.positions.length} positions`,
-      ``,
-      `Top Pick: ${firstPickValue} (${firstPickPosition})`,
-      ``,
-      `Full board: on your device`,
-    ].join('\n')
-    await Share.share({ message })
+    const message = `🫠 Loiter Maxx — ${draft.name}\n${draft.players.length} players · ${draft.positions.length} positions\nFirst pick: ${firstPickValue}. Bold.\nSee the full board on your device.`
+
+    setSharing(true)
+    try {
+      // Preferred path: capture the designed card as a PNG and share the image.
+      const canShareFile = await Sharing.isAvailableAsync()
+      const uri = await captureRef(shareCardRef, { format: 'png', quality: 1, result: 'tmpfile' })
+      if (canShareFile && uri) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          dialogTitle: `${draft.name} — Loiter Maxx`,
+          UTI: 'public.png',
+        })
+        return
+      }
+      // Fallback: plain-text share if file sharing isn't available.
+      await Share.share({ message })
+    } catch {
+      // Capture failed (e.g. card not laid out yet) — fall back to text so Share never dead-ends.
+      await Share.share({ message }).catch(() => {})
+    } finally {
+      setSharing(false)
+    }
   }
 
   if (!draft) {
@@ -334,9 +404,11 @@ export default function ResultsScreen() {
               <View
                 key={i}
                 style={{
+                  // TODO(dlite): height:72 — no spacing token; upstream sizing scale needed
                   height: 72,
                   borderRadius: t.semantic.borderRadius.lg,
                   backgroundColor: t.semantic.color.surface.raised,
+                  // TODO(dlite): opacity:0.3 — skeleton shimmer; needs MOTION_TOKENS.opacity.skeleton upstream
                   opacity: 0.3,
                 }}
               />
@@ -359,8 +431,8 @@ export default function ResultsScreen() {
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Text style={styles.heading}>{draft.name}</Text>
-          <AnimatedPressable style={styles.shareBtn} onPress={handleShare} springType="snappy">
-            <Text style={styles.shareBtnText}>Share</Text>
+          <AnimatedPressable style={styles.shareBtn} onPress={handleShare} springType="snappy" disabled={sharing} accessibilityLabel="Share draft results" accessibilityHint="Opens the share sheet">
+            <Text style={styles.shareBtnText}>{sharing ? 'Cooking…' : 'Share'}</Text>
           </AnimatedPressable>
         </View>
         <Text style={styles.subheading}>

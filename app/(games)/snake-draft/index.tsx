@@ -60,17 +60,17 @@ const styles = StyleSheet.create({
     paddingTop: t.semantic.spacing.md,
   },
   backRow: { marginBottom: t.semantic.spacing.xl },
-  back: { color: t.semantic.color.action.primary, fontSize: t.semantic.typography.size.base ?? 16 },
+  back: { color: t.semantic.color.action.primary, fontSize: t.semantic.typography.size.base },
   title: {
-    fontSize: t.semantic.typography.size['3xl'] ?? 32,
+    fontSize: t.semantic.typography.size['3xl'],
     fontWeight: '700',
     color: t.semantic.color.text.primary,
     marginBottom: t.semantic.spacing.md,
   },
   description: {
-    fontSize: t.semantic.typography.size.base ?? 16,
+    fontSize: t.semantic.typography.size.base,
     color: t.semantic.color.text.secondary,
-    lineHeight: 24, // TODO(dlite): t.semantic.typography.lineHeight missing — needs upstream fix
+    lineHeight: Math.round(t.semantic.typography.size.base * t.semantic.typography.lineHeight.normal),
     marginBottom: t.semantic.spacing.xxl,
   },
   actions: { gap: t.semantic.spacing.md },
